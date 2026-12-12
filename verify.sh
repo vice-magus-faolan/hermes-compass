@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Use checked-in bytes only; do not expose the host checkout, credentials or daemon.
 set -euo pipefail
-image=${COMPASS_IMAGE:-hermes-waypoint-tests:0.23.6}
+image=${COMPASS_IMAGE:-hermes-compass-tests:0.23.6}
 run=compass-$$-$RANDOM
 check_cleanup() {
     local rc=$? ids
@@ -25,4 +25,8 @@ git archive "$(git write-tree)" -- compass.py __init__.py plugin.yaml test_compa
         python -m hermes_cli.main plugins validate /scratch/hermes-compass
         python -m hermes_cli.main plugins doctor /scratch/hermes-compass --ci
         python trial/native.py
+        python trial/validate.py
+        python trial/replay.py trial/answers.json
+        python trial/coverage.py trial/portfolios.json
+        python trial/contrast.py
     '

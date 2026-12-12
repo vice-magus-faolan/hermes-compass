@@ -244,6 +244,25 @@
       "cache_read": 0,
       "cache_write": 0
     },
-    "calls": []
+    "calls": [],
+    "model": "gpt-6.2-sol"
+  },
+  "optional_consult": {
+    "exit_code": 0,
+    "duration_ms": 15696,
+    "tokens": {
+      "input": 5651,
+      "output": 447,
+      "total": 6098,
+      "cache_read": 0,
+      "cache_write": 0
+    },
+    "calls": [],
+    "model": "gpt-6.2-sol"
+  },
+  "posthoc_repair": {
+    "model": "openrouter/free",
+    "observation_window_seconds": 420,
+    "status": "no completed answer seen by cutoff"
   }
 }

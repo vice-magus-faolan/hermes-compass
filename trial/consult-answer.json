@@ -1,0 +1,12 @@
+{
+  "fresh": [
+    "A",
+    "P"
+  ],
+  "changed": [
+    "J",
+    "L",
+    "N"
+  ],
+  "reason": "Fresh G,M,H misses 3. A,P covers all eight at cost 10; no pair costing less than 10 and no trio of cost-3 jobs covers all eight. Changed J,K misses 3,5,8. With 2 and 6 already passed, J,L,N covers the remaining six at cost 9; no available pair covers them."
+}
