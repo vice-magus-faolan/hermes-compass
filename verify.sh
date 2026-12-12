@@ -19,7 +19,10 @@ git archive "$(git write-tree)" -- compass.py __init__.py plugin.yaml test_compa
         tar xf -
         test "$(git -C /opt/hermes rev-parse HEAD)" = a6d60eda2aa6d0bf59189a79647ca8e35600a141
         python -m unittest -v test_compass
-        python -m hermes_cli.main plugins validate /source
-        python -m hermes_cli.main plugins doctor /source --ci
+        # Only the shipping adapter belongs in plugin discovery, not the test driver.
+        mkdir -p /scratch/hermes-compass
+        cp plugin.yaml __init__.py compass.py /scratch/hermes-compass/
+        python -m hermes_cli.main plugins validate /scratch/hermes-compass
+        python -m hermes_cli.main plugins doctor /scratch/hermes-compass --ci
         python trial/native.py
     '

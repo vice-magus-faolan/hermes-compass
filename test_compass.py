@@ -29,6 +29,11 @@ class PlannerTests(unittest.TestCase):
         self.assertEqual(solve(dict(p, validate=['digest']))['unmet']['zipped']['need'], True)
         self.assertEqual(solve(dict(p, validate=['other']))['unknown_action'], 'other')
 
+    def test_no_engine_probe_for_existing_csv(self):
+        p = example('export') | {'state': {'csv': True, 'verified': True, 'notes': True}}
+        self.assertEqual(solve(p)['investigate_now'], [])
+        self.assertEqual(route(solve(p)), ['bundle', 'digest'])
+
     def test_observation_not_an_effect(self):
         p = example('export') | {'state': {}}
         self.assertEqual(solve(p)['investigate_now'], ['detect'])

@@ -92,20 +92,21 @@ def snapshot(problem):
     return state, stale
 
 
-def relevant(goal, actions):
-    # Diagnostic slice, not a pruning rule. A blocked producer may have alternatives.
-    needed = set(goal.items())
+def relevant(state, goal, actions):
+    # Diagnostic only. Don't suggest re-acquiring known inputs or deliberately
+    # forgetting a fact just to open up a different way to make the goal.
+    needed = {(k, v) for k, v in goal.items() if state.get(k) is not v}
     previous = -1
     while previous != len(needed):
         previous = len(needed)
         for a in actions:
-            if needed.intersection(a.effects.items()):
-                needed.update(a.pre.items())
+            if not a.denied and needed.intersection(a.effects.items()):
+                needed.update((k, v) for k, v in a.pre.items() if v is not None and state.get(k) is not v)
     return needed
 
 
 def explain(state, goal, actions):
-    needed = relevant(goal, actions)
+    needed = relevant(state, goal, actions)
     blocked = {a.name: {'unmet': missing(state, a.pre), 'missing_grants': a.denied}
                for a in actions if needed.intersection(a.effects.items()) and not a.applies(state)}
     probes = [a for a in actions if a.probe and state.get(a.probe) is None and a.applies(state)
