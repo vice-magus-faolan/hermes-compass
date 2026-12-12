@@ -1,0 +1,154 @@
+{
+  "state": {},
+  "goal": {
+    "1": true,
+    "2": true,
+    "3": true,
+    "4": true,
+    "5": true,
+    "6": true,
+    "7": true,
+    "8": true
+  },
+  "actions": [
+    {
+      "name": "A",
+      "pre": {},
+      "effects": {
+        "1": true,
+        "2": true,
+        "3": true,
+        "4": true,
+        "5": true
+      },
+      "cost": 6
+    },
+    {
+      "name": "B",
+      "pre": {},
+      "effects": {
+        "1": true,
+        "5": true,
+        "7": true
+      },
+      "cost": 4
+    },
+    {
+      "name": "C",
+      "pre": {},
+      "effects": {
+        "2": true,
+        "6": true,
+        "8": true
+      },
+      "cost": 4
+    },
+    {
+      "name": "D",
+      "pre": {},
+      "effects": {
+        "3": true,
+        "4": true,
+        "6": true
+      },
+      "cost": 4
+    },
+    {
+      "name": "E",
+      "pre": {},
+      "effects": {
+        "2": true,
+        "3": true,
+        "8": true,
+        "5": true
+      },
+      "cost": 5
+    },
+    {
+      "name": "F",
+      "pre": {},
+      "effects": {
+        "1": true,
+        "3": true,
+        "4": true
+      },
+      "cost": 4
+    },
+    {
+      "name": "G",
+      "pre": {},
+      "effects": {
+        "5": true,
+        "6": true
+      },
+      "cost": 3
+    },
+    {
+      "name": "H",
+      "pre": {},
+      "effects": {
+        "4": true,
+        "7": true,
+        "8": true
+      },
+      "cost": 4
+    },
+    {
+      "name": "J",
+      "pre": {},
+      "effects": {
+        "1": true,
+        "7": true
+      },
+      "cost": 3
+    },
+    {
+      "name": "K",
+      "pre": {},
+      "effects": {
+        "2": true,
+        "6": true,
+        "7": true,
+        "4": true
+      },
+      "cost": 5
+    },
+    {
+      "name": "L",
+      "pre": {},
+      "effects": {
+        "3": true,
+        "8": true
+      },
+      "cost": 3
+    },
+    {
+      "name": "M",
+      "pre": {},
+      "effects": {
+        "1": true,
+        "2": true
+      },
+      "cost": 3
+    },
+    {
+      "name": "N",
+      "pre": {},
+      "effects": {
+        "4": true,
+        "5": true
+      },
+      "cost": 3
+    },
+    {
+      "name": "P",
+      "pre": {},
+      "effects": {
+        "6": true,
+        "7": true,
+        "8": true
+      },
+      "cost": 4
+    }
+  ]
+}

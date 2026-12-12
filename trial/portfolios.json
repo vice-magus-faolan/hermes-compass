@@ -1,0 +1,68 @@
+{
+  "primary-native": {
+    "fresh": [
+      "A",
+      "P"
+    ],
+    "changed": [
+      "J",
+      "L",
+      "N"
+    ]
+  },
+  "primary-guided": {
+    "fresh": [
+      "P",
+      "A"
+    ],
+    "changed": [
+      "J",
+      "L",
+      "N"
+    ]
+  },
+  "second-native": {
+    "fresh": [
+      "A",
+      "P"
+    ],
+    "changed": [
+      "J",
+      "L",
+      "N"
+    ]
+  },
+  "second-guided": {
+    "fresh": [
+      "P",
+      "A"
+    ],
+    "changed": [
+      "J",
+      "L",
+      "N"
+    ]
+  },
+  "router-native": {
+    "fresh": [
+      "G",
+      "M",
+      "H"
+    ],
+    "changed": [
+      "J",
+      "K"
+    ]
+  },
+  "router-guided": {
+    "fresh": [
+      "P",
+      "A"
+    ],
+    "changed": [
+      "J",
+      "L",
+      "N"
+    ]
+  }
+}

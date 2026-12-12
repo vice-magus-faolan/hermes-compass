@@ -1,0 +1,4 @@
+Observation update after running your requests, not forecasts. Build: quick produced invalid CSV (a comma split a name); pack_check failed, so the fast engine is retired (engine=false). The notes remain good, no check passed or archive exists. Reuse succeeded; do not repeat it. Unknown: detect returned engine=false, nothing built. Use the original work orders and fixed action names/costs. Choose the cheapest valid remaining actions. Return JSON only {"build":[...],"unknown":[...]}. No external actions, shell or files.
+Optional Compass advice (predictions only; evaluate or bypass freely):
+{"case":"recovery","prediction":["portable","pack_check","digest"],"cost":7,"can_investigate":[]}
+{"case":"detected","prediction":["notes","portable","pack_check","digest"],"cost":8,"can_investigate":[]}

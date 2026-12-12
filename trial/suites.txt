@@ -1,0 +1,3 @@
+Pick minimum-cost regression suites for a planner change. Each digit is a distinct required test, 1 through 8. Need actual passes for all; overlaps cost each time. Each job label is followed by its cost and covered digits.
+A 6:12345, B 4:157, C 4:268, D 4:346, E 5:2385, F 4:134, G 3:56, H 4:478, J 3:17, K 5:2674, L 3:38, M 3:12, N 3:45, P 4:678.
+Return only {"fresh":["label",...],"changed":["label",...]}. Fresh: all available, no prior passes. Changed: jobs A and P unavailable, tests 2 and 6 already passed on this exact candidate. Do not claim completion. No external actions or tools; operator runs your choices separately.
