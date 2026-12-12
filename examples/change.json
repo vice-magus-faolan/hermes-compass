@@ -1,0 +1,162 @@
+{
+  "state": {
+    "access": true,
+    "known": false,
+    "editable": true,
+    "hosted": false,
+    "change": false
+  },
+  "goal": {
+    "tested": true,
+    "reviewed": true
+  },
+  "grants": [
+    "edit",
+    "local"
+  ],
+  "actions": [
+    {
+      "name": "read_ticket",
+      "pre": {},
+      "effects": {
+        "known": true
+      },
+      "cost": 1
+    },
+    {
+      "name": "inspect",
+      "pre": {
+        "access": true
+      },
+      "effects": {
+        "inspected": true
+      },
+      "cost": 1
+    },
+    {
+      "name": "restore_findings",
+      "pre": {
+        "current_note": true
+      },
+      "effects": {
+        "known": true,
+        "inspected": true
+      },
+      "cost": 1
+    },
+    {
+      "name": "workspace",
+      "pre": {
+        "access": true,
+        "editable": true
+      },
+      "effects": {
+        "assigned": true
+      },
+      "cost": 1,
+      "requires": [
+        "edit"
+      ]
+    },
+    {
+      "name": "implement",
+      "pre": {
+        "assigned": true,
+        "known": true,
+        "inspected": true,
+        "change": false
+      },
+      "effects": {
+        "change": true,
+        "tested": null,
+        "reviewed": false
+      },
+      "cost": 5,
+      "requires": [
+        "edit"
+      ]
+    },
+    {
+      "name": "run_ci",
+      "pre": {
+        "hosted": true,
+        "change": true,
+        "tested": null
+      },
+      "effects": {
+        "tested": true
+      },
+      "cost": 1,
+      "requires": [
+        "hosted"
+      ]
+    },
+    {
+      "name": "local_tests",
+      "pre": {
+        "change": true,
+        "tested": null
+      },
+      "effects": {
+        "tested": true
+      },
+      "cost": 3,
+      "requires": [
+        "local"
+      ]
+    },
+    {
+      "name": "diagnose",
+      "pre": {
+        "change": true,
+        "tested": false
+      },
+      "effects": {
+        "cause": true
+      },
+      "cost": 1
+    },
+    {
+      "name": "correct",
+      "pre": {
+        "cause": true,
+        "assigned": true
+      },
+      "effects": {
+        "change": true,
+        "tested": null,
+        "reviewed": false,
+        "cause": false
+      },
+      "cost": 2,
+      "requires": [
+        "edit"
+      ]
+    },
+    {
+      "name": "review",
+      "pre": {
+        "change": true
+      },
+      "effects": {
+        "reviewed": true
+      },
+      "cost": 2
+    },
+    {
+      "name": "draft",
+      "pre": {
+        "change": true
+      },
+      "effects": {
+        "draft": true
+      },
+      "cost": 1
+    },
+    {
+      "name": "check_note",
+      "probe": "current_note",
+      "cost": 1
+    }
+  ]
+}

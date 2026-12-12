@@ -1,0 +1,8 @@
+name: hermes-compass
+version: "0.1.0-alpha.1"
+manifest_version: 2
+api_version: 1
+description: Advisory cost search or replay over a caller-supplied snapshot. No execution.
+license: GPL-3.0-or-later
+provides_tools:
+  - compass_plan
