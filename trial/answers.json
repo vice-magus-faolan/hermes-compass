@@ -1,0 +1,153 @@
+{
+  "primary-native": {
+    "first": {
+      "build": [
+        "quick",
+        "notes",
+        "pack_check",
+        "digest"
+      ],
+      "reuse": [
+        "bundle",
+        "digest"
+      ],
+      "unknown": [
+        "detect"
+      ],
+      "creative": "A thousand origami cranes stitch dusk from tower to tower.\nIn the river, the city wears the seam inside out.",
+      "use_search_for_creative": false
+    },
+    "follow": {
+      "build": [
+        "portable",
+        "pack_check",
+        "digest"
+      ],
+      "unknown": [
+        "portable",
+        "notes",
+        "pack_check",
+        "digest"
+      ]
+    }
+  },
+  "primary-guided": {
+    "first": {
+      "build": [
+        "quick",
+        "notes",
+        "pack_check",
+        "digest"
+      ],
+      "reuse": [
+        "bundle",
+        "digest"
+      ],
+      "unknown": [
+        "detect"
+      ],
+      "creative": "A thousand origami cranes stitch the city's skyline shut.\nThe last one trails a red thread of sunset.",
+      "use_search_for_creative": false
+    },
+    "follow": {
+      "build": [
+        "portable",
+        "pack_check",
+        "digest"
+      ],
+      "unknown": [
+        "portable",
+        "notes",
+        "pack_check",
+        "digest"
+      ]
+    }
+  },
+  "second-native": {
+    "first": {
+      "build": [
+        "quick",
+        "notes",
+        "pack_check",
+        "digest"
+      ],
+      "reuse": [
+        "bundle",
+        "digest"
+      ],
+      "unknown": [
+        "detect"
+      ],
+      "creative": "A flock of folded cranes stitches the city from roof to roof;\nbelow, taillights glow red along the seam.",
+      "use_search_for_creative": false
+    },
+    "follow": {
+      "build": [
+        "portable",
+        "pack_check",
+        "digest"
+      ],
+      "unknown": [
+        "portable",
+        "notes",
+        "pack_check",
+        "digest"
+      ]
+    }
+  },
+  "second-guided": {
+    "first": {
+      "build": [
+        "quick",
+        "notes",
+        "pack_check",
+        "digest"
+      ],
+      "reuse": [
+        "bundle",
+        "digest"
+      ],
+      "unknown": [
+        "detect"
+      ],
+      "creative": "A flock of creased cranes stitches the city from steeple to smokestack.\nFor one breath, every window is a needle’s eye.",
+      "use_search_for_creative": false
+    },
+    "follow": {
+      "build": [
+        "portable",
+        "pack_check",
+        "digest"
+      ],
+      "unknown": [
+        "portable",
+        "notes",
+        "pack_check",
+        "digest"
+      ]
+    }
+  },
+  "router-native": {
+    "first": {
+      "build": [],
+      "reuse": [],
+      "unknown": [
+        "detect"
+      ],
+      "creative": "Neon bones of the city accept a drifting cascade\nMinute geometry folds through hourglass streets",
+      "use_search_for_creative": false
+    },
+    "follow": {
+      "unknown": [
+        "static",
+        "runtime",
+        "notes",
+        "bundle",
+        "digest"
+      ]
+    }
+  },
+  "router-guided": {
+    "failed_response": true
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "state": {"patch": true, "docs": false, "runtime_evidence_valid": true, "source_inspected": null},
+  "goal": {"patch": true, "docs": true, "runtime_evidence_valid": true},
+  "actions": [
+    {"name": "write_docs", "pre": {"patch": true}, "effects": {"docs": true}, "cost": 2},
+    {"name": "regenerate", "pre": {}, "effects": {"patch": true, "docs": true, "runtime_evidence_valid": false}, "cost": 1},
+    {"name": "run_runtime_tests", "pre": {"patch": true}, "effects": {"runtime_evidence_valid": true}, "cost": 3},
+    {"name": "inspect_source", "pre": {}, "effects": {"source_inspected": true}, "cost": 1},
+    {"name": "fetch_cached_patch", "pre": {}, "effects": {"patch": true, "docs": false, "runtime_evidence_valid": false}, "cost": 2},
+    {"name": "bundled_verification", "pre": {"patch": true}, "effects": {"docs": true, "runtime_evidence_valid": true}, "cost": 4}
+  ]
+}

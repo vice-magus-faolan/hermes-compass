@@ -1,0 +1,1 @@
+Observation: detect returned engine=false, nothing built. Continue only unknown with original action names and costs. No external actions, shell or files. Choose cheapest valid remaining actions and return JSON only {"unknown":[...]}.

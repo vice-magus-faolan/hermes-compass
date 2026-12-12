@@ -1,0 +1,174 @@
+{
+  "primary-native": {
+    "model": "gpt-6.3-astra",
+    "first": {
+      "exit_code": 0,
+      "duration_ms": 15710,
+      "tokens": {
+        "input": 6117,
+        "output": 193,
+        "total": 6310,
+        "cache_read": 0,
+        "cache_write": 0
+      },
+      "calls": []
+    },
+    "follow": {
+      "exit_code": 0,
+      "duration_ms": 8552,
+      "tokens": {
+        "input": 6424,
+        "output": 46,
+        "total": 6470,
+        "cache_read": 6144,
+        "cache_write": 0
+      },
+      "calls": []
+    }
+  },
+  "primary-guided": {
+    "model": "gpt-6.3-astra",
+    "first": {
+      "exit_code": 0,
+      "duration_ms": 16794,
+      "tokens": {
+        "input": 6203,
+        "output": 256,
+        "total": 6459,
+        "cache_read": 0,
+        "cache_write": 0
+      },
+      "calls": []
+    },
+    "follow": {
+      "exit_code": 0,
+      "duration_ms": 7860,
+      "tokens": {
+        "input": 12843,
+        "output": 302,
+        "total": 13145,
+        "cache_read": 6272,
+        "cache_write": 0
+      },
+      "calls": []
+    }
+  },
+  "second-native": {
+    "model": "gpt-6.2-sol",
+    "first": {
+      "exit_code": 0,
+      "duration_ms": 10853,
+      "tokens": {
+        "input": 5765,
+        "output": 189,
+        "total": 5954,
+        "cache_read": 0,
+        "cache_write": 0
+      },
+      "calls": []
+    },
+    "follow": {
+      "exit_code": 0,
+      "duration_ms": 8259,
+      "tokens": {
+        "input": 11833,
+        "output": 245,
+        "total": 12078,
+        "cache_read": 0,
+        "cache_write": 0
+      },
+      "calls": []
+    }
+  },
+  "second-guided": {
+    "model": "gpt-6.2-sol",
+    "first": {
+      "exit_code": 0,
+      "duration_ms": 8997,
+      "tokens": {
+        "input": 5851,
+        "output": 86,
+        "total": 5937,
+        "cache_read": 0,
+        "cache_write": 0
+      },
+      "calls": []
+    },
+    "follow": {
+      "exit_code": 0,
+      "duration_ms": 2601,
+      "tokens": {
+        "input": 6118,
+        "output": 27,
+        "total": 6145,
+        "cache_read": 5632,
+        "cache_write": 0
+      },
+      "calls": []
+    }
+  },
+  "router-native": {
+    "model": "openrouter/free",
+    "first": {
+      "exit_code": 0,
+      "duration_ms": 34517,
+      "tokens": {
+        "input": 4798,
+        "output": 2905,
+        "total": 7703,
+        "cache_read": 0,
+        "cache_write": 0
+      },
+      "calls": []
+    },
+    "follow": {
+      "exit_code": 0,
+      "duration_ms": 34712,
+      "tokens": {
+        "input": 4937,
+        "output": 22,
+        "total": 4959,
+        "cache_read": 0,
+        "cache_write": 0
+      },
+      "calls": []
+    }
+  },
+  "router-guided": {
+    "model": "openrouter/free",
+    "first": {
+      "exit_code": 1,
+      "duration_ms": 46468,
+      "tokens": {
+        "input": 25926,
+        "output": 2077,
+        "total": 28003,
+        "cache_read": 6144,
+        "cache_write": 0
+      },
+      "calls": [
+        "tool_search",
+        "tool_search",
+        "tool_search"
+      ],
+      "session_tools": [
+        "tool_search",
+        "terminal",
+        "tool_search",
+        "tool_search"
+      ]
+    }
+  },
+  "translation": {
+    "exit_code": 0,
+    "duration_ms": 15950,
+    "tokens": {
+      "input": 5591,
+      "output": 430,
+      "total": 6021,
+      "cache_read": 0,
+      "cache_write": 0
+    },
+    "calls": []
+  }
+}
