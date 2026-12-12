@@ -1,0 +1,135 @@
+{
+  "state": {
+    "engine": true
+  },
+  "goal": {
+    "verified": true,
+    "zipped": true,
+    "hashed": true
+  },
+  "actions": [
+    {
+      "name": "quick",
+      "pre": {
+        "engine": true
+      },
+      "effects": {
+        "csv": true,
+        "verified": null,
+        "zipped": false,
+        "hashed": false
+      },
+      "cost": 1
+    },
+    {
+      "name": "portable",
+      "pre": {
+        "engine": false
+      },
+      "effects": {
+        "csv": true,
+        "verified": null,
+        "zipped": false,
+        "hashed": false
+      },
+      "cost": 3
+    },
+    {
+      "name": "runtime",
+      "pre": {
+        "csv": true,
+        "verified": null
+      },
+      "effects": {
+        "verified": true
+      },
+      "cost": 2
+    },
+    {
+      "name": "static",
+      "pre": {
+        "csv": true
+      },
+      "effects": {
+        "inspected": true
+      },
+      "cost": 1
+    },
+    {
+      "name": "notes",
+      "pre": {},
+      "effects": {
+        "notes": true,
+        "zipped": false,
+        "hashed": false
+      },
+      "cost": 1
+    },
+    {
+      "name": "bundle",
+      "pre": {
+        "notes": true,
+        "csv": true
+      },
+      "effects": {
+        "zipped": true,
+        "hashed": false
+      },
+      "cost": 2
+    },
+    {
+      "name": "digest",
+      "pre": {
+        "zipped": true
+      },
+      "effects": {
+        "hashed": true
+      },
+      "cost": 1
+    },
+    {
+      "name": "pack_check",
+      "pre": {
+        "csv": true,
+        "notes": true,
+        "verified": null
+      },
+      "effects": {
+        "verified": true,
+        "zipped": true,
+        "hashed": false
+      },
+      "cost": 3
+    },
+    {
+      "name": "all_local",
+      "pre": {},
+      "effects": {
+        "csv": true,
+        "verified": true,
+        "zipped": true,
+        "hashed": true,
+        "notes": true
+      },
+      "cost": 10
+    },
+    {
+      "name": "upload",
+      "pre": {
+        "zipped": true
+      },
+      "effects": {
+        "published": true
+      },
+      "cost": 0,
+      "requires": [
+        "publish"
+      ]
+    },
+    {
+      "name": "detect",
+      "probe": "engine",
+      "cost": 1
+    }
+  ]
+}
