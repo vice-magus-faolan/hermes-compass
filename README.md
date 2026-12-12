@@ -4,7 +4,7 @@ A small, dependency-free plan checker and least-cost search tool. It returns adv
 
 ## Run locally
 
-Unzip, enter the directory containing `compass.py`, and use Python 3.10+ (tested on 3.14). No installation, API key, model, Hermes or daemon needed. The following commands use a POSIX shell:
+Clone the repository or extract a source ZIP, then enter the directory containing `compass.py`. Use Python 3.10+ (tested on 3.14). No installation, API key, model, Hermes or daemon needed. The following commands use a POSIX shell:
 
 ```sh
 python3 compass.py < examples/change.json
@@ -48,4 +48,8 @@ bash verify.sh
 
 `verify.sh` checks the pinned upstream revision, runs unit tests, native validation and Doctor, then loads the adapter into a temporary profile, dispatches through the real registry and runs offline replays. No host home, config, credentials, socket or repository mount. `trial/native.py` is a test driver tied to Hermes 0.23.6 internals; it is not part of the plugin. The core planner uses no Hermes imports. See [the replication notes](FINDINGS.md#replicate) for live comparisons, which consume provider resources and are deliberately not run by tests.
 
-Licensed under GPL-3.0-or-later. Experimental source, not a default installation.
+## Contributing and security
+
+See [Contributing](CONTRIBUTING.md) for the development checks and pull request process. For a suspected vulnerability, follow the [security policy](SECURITY.md) before sharing any details.
+
+Licensed under [GPL-3.0-or-later](LICENSE). Experimental source, not a default installation.
