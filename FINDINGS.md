@@ -2,6 +2,10 @@
 
 **Decision: keep the prototype available for selective validation. Do not make it a default planning step.** When the capability list already exists, checking a proposed route is useful: it identified missing coverage despite every selected test passing. I found no completion advantage for either fixed model. The free routing alias showed both a striking success and a failure. This experiment cannot establish general productivity, cost savings or model equivalence.
 
+## What the trial records contain
+
+Razzik and k3rn3l are agent aliases. The [saved answers](trial/answers.json), [suite selections](trial/portfolios.json) and [consultation response](trial/consult-answer.json) show what the agents proposed on synthetic tasks. The [usage data](trial/metrics.json) includes model labels, token and cache counts, durations, tool names and exit information. These are observations from the experiment, not billing records. Raw sessions and profile configuration are not included.
+
 ## What ran on 12 December 2026
 
 Real Hermes 0.23.6 chats on two fixed model labels (`primary`: gpt-6.3-astra; `second`: gpt-6.2-sol) and a free routing alias (`router`: openrouter/free). Model labels came from session metadata, not guesses from profile defaults. The free alias may change backend between calls. No prices inferred. Native means a fresh Hermes conversation with the ordinary-language workload and a restricted toolset, **not** a production coding session or an invocation of `/plan`. Advice means another conversation with the same workload plus compact predictions. Separate conversations do not prove isolation from all shared memory, caches or provider state.
