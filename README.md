@@ -46,7 +46,16 @@ docker build -t hermes-compass-tests:0.23.6 - < Dockerfile
 bash verify.sh
 ```
 
-`verify.sh` checks the pinned upstream revision, runs unit tests, native validation and Doctor, then loads the adapter into a temporary profile, dispatches through the real registry and runs offline replays. No host home, config, credentials, socket or repository mount. `trial/native.py` is a test driver tied to Hermes 0.23.6 internals; it is not part of the plugin. The core planner uses no Hermes imports. See [the replication notes](FINDINGS.md#replicate) for live comparisons, which consume provider resources and are deliberately not run by tests.
+The same plugin is tested on stock Hermes 0.23.6 (the default) and 1.0.7. To check 1.0.7, build its image and select the pin:
+
+```sh
+docker build --build-arg HERMES_TAG=v1.0.7 \
+  --build-arg HERMES_COMMIT=364f6582025d4c9c85690e1030924699f175b02d \
+  -t hermes-compass-tests:1.0.7 - < Dockerfile
+HERMES_PIN=1.0.7 bash verify.sh
+```
+
+`verify.sh` first checks that the image contains the exact upstream commit for `HERMES_PIN` and stops on any other runtime or an untested pin. `COMPASS_IMAGE` selects a different image for the same pin. The script then runs unit tests, native validation and Doctor, loads the adapter into a temporary profile, dispatches through the real registry, unloads it and runs offline replays. No host home, config, credentials, socket or repository mount. `trial/native.py` is a test driver tied to Hermes internals on the tested releases; it is not part of the plugin. Other releases are untested, not known failures. The core planner uses no Hermes imports. See [the replication notes](FINDINGS.md#replicate) for live comparisons, which consume provider resources and are deliberately not run by tests.
 
 ## Contributing and security
 
