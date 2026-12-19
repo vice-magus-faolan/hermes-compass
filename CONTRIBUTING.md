@@ -25,11 +25,11 @@ docker build -t hermes-compass-tests:0.23.6 - < Dockerfile
 bash verify.sh
 ```
 
-The build needs network access. The tests run offline in a disposable container. They check the planner, load the plugin in a temporary Hermes profile and replay the [recorded trials](FINDINGS.md). Some recorded proposals *should* fail; those results are part of the experiment. No API key or new model calls are needed.
+This checks the Hermes 0.23.6 baseline. For the other tested release, follow the 1.0.7 commands in the [README](README.md#optional-hermes-tool). The build needs network access. The tests run offline in a disposable container. They check the planner, load the plugin in a temporary Hermes profile and replay the [recorded trials](FINDINGS.md). Some recorded proposals *should* fail; those results are part of the experiment. No API key or new model calls are needed.
 
 ## Open a pull request
 
-Target `main`. Summarize the change, the checks you ran and their results. Name any check you could not run and why. CI runs the full verifier on pull requests and pushes to `main` because the CLI, plugin and trials share one planner.
+Target `main`. Summarize the change, the checks you ran and their results. Name any check you could not run and why. CI runs the full verifier against each tested Hermes release on pull requests and pushes to `main` because the CLI, plugin and trials share one planner. It also confirms that each image is rejected under the other release's pin. To add a release, update the tested pins in `verify.sh`, the CI matrix and the README together.
 
 Keep credentials, real profiles, raw conversations and private logs out of commits, issues and CI output. Preserve the original trial data, including failures. Label new observations separately from offline replays and distinguish model usage from monetary costs.
 

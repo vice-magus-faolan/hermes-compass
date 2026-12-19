@@ -45,3 +45,6 @@ with tempfile.TemporaryDirectory() as scratch:
     finally:
         manager.unload()
         reset_hermes_home_override(token)
+    # Unloading must remove the tool; a stale registration would outlive the profile.
+    assert registry.get_entry('compass_plan') is None, 'compass_plan still registered after unload'
+    print(json.dumps({'unloaded': True}))
