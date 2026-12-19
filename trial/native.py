@@ -37,14 +37,19 @@ with tempfile.TemporaryDirectory() as scratch:
         shutil.copyfile(name, dest / name)
     (home / 'config.yaml').write_text('plugins:\n  enabled: [hermes-compass]\n')
     token = set_hermes_home_override(home)
+    # The plugin registers into this profile's overlay; check that scope, not the active one.
+    scope = registry.current_scope_key()
     manager = PluginManager(scope_key=str(home))
     try:
         manager.discover_and_load()
-        assert registry.get_entry('compass_plan') is not None, manager.list_plugins()
+        assert registry.get_entry('compass_plan', scope=scope) is not None, manager.list_plugins()
         exercise()
     finally:
-        manager.unload()
-        reset_hermes_home_override(token)
-    # Unloading must remove the tool; a stale registration would outlive the profile.
-    assert registry.get_entry('compass_plan') is None, 'compass_plan still registered after unload'
+        try:
+            manager.unload()
+            # Unloading must remove the tool; a stale registration would outlive the profile.
+            assert registry.get_entry('compass_plan', scope=scope) is None, \
+                'compass_plan still registered after unload'
+        finally:
+            reset_hermes_home_override(token)
     print(json.dumps({'unloaded': True}))
