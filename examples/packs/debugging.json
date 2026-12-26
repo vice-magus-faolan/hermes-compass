@@ -1,0 +1,11 @@
+{
+  "actions": [
+    {"name": "reproduce", "pre": {"symptom": true}, "effects": {"reproduced": true}, "cost": 2},
+    {"name": "search_known_issues", "probe": "known_issue", "cost": 1},
+    {"name": "bisect", "pre": {"reproduced": true}, "effects": {"cause": true}, "cost": 4},
+    {"name": "fix", "pre": {"cause": true}, "effects": {"change": true}, "changes": ["change"], "cost": 3, "requires": ["edit"]},
+    {"name": "apply_known_fix", "pre": {"known_issue": true, "reproduced": true}, "effects": {"change": true, "cause": true}, "changes": ["change"], "cost": 1, "requires": ["edit"]},
+    {"name": "run_tests", "pre": {"change": true, "tested": null}, "effects": {"tested": true}, "cost": 3}
+  ],
+  "depends": {"tested": ["change"]}
+}
