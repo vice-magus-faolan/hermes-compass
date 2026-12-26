@@ -76,4 +76,5 @@ git archive "$(git write-tree)" -- compass.py __init__.py plugin.yaml test_compa
         python trial/replay.py trial/answers.json
         python trial/coverage.py trial/portfolios.json
         python trial/contrast.py
+        python trial/paired.py
     '

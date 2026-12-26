@@ -13,9 +13,10 @@ python3 trial/validate.py
 python3 trial/replay.py trial/answers.json
 python3 trial/coverage.py trial/portfolios.json
 python3 trial/contrast.py
+python3 trial/paired.py
 ```
 
-The first command searches a change workflow. `validate.py` exposes omitted tests in two actual proposals. The next two commands replay recorded choices against an in-memory CSV/ZIP task and real tests. `contrast.py` compares simple set subtraction with validation and exercises a recovery using a fresh snapshot. They never evaluate model-generated code. Intentionally incomplete and failed samples in those reports are data; a zero process exit means the runner finished, **not** that every assignment succeeded.
+The first command searches a change workflow. `validate.py` exposes omitted tests in two actual proposals. The next two commands replay recorded choices against an in-memory CSV/ZIP task and real tests. `contrast.py` compares simple set subtraction with validation and exercises a recovery using a fresh snapshot. `paired.py` compares four ways of choosing steps on the same hidden situations. They never evaluate model-generated code. Intentionally incomplete and failed samples in those reports are data; a zero process exit means the runner finished, **not** that every assignment succeeded.
 
 ```python
 from compass import solve

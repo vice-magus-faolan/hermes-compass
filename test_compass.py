@@ -291,6 +291,34 @@ class PlannerTests(unittest.TestCase):
             self.assertEqual(answer(p | override)['status'], 'bad_input', override)
         self.assertEqual(answer(p | {'actions': filler[:62]})['status'], 'exhausted_model')
 
+    def test_paired_outcomes(self):
+        sys.path.insert(0, 'trial')
+        self.addCleanup(sys.path.remove, 'trial')
+        import paired
+        table = paired.compare()
+        units = {world: [rows[s]['units'] if rows[s]['completed'] else None for s in paired.STRATEGIES]
+                 for world, rows in table.items()}
+        # default, receipts, simple conditional, Compass. None: the final check rejected the result.
+        self.assertEqual(units, {
+            'engine-missing': [10, 10, 9, 9], 'engine-good': [10, 10, 7, 7], 'engine-bad': [10, 10, 13, 13],
+            'costly-probe-missing': [10, 10, 11, 10], 'costly-probe-good': [10, 10, 9, 10],
+            'known-engine-bad': [12, 12, 12, 12], 'csv-swapped-bad': [None, 10, 10, 10], 'csv-swapped-good': [None, 4, 4, 4]})
+        for world, rows in table.items():
+            for strategy, row in rows.items():
+                self.assertEqual(row['false_success'], strategy == 'default' and world.startswith('csv-swapped'))
+        # Scoring plumbing on made-up replies, not agent results.
+        reply = {'pair': 0, 'arm': 'assisted', 'world': 'engine-bad', 'rounds': [['detect']], 'usage': None}
+        first = paired.score(reply)
+        self.assertEqual((first['completed'], first['units'], first['last']), (False, 1, 'engine=true'))
+        self.assertIn('Compass advice', first['next_prompt'])
+        self.assertNotIn('Compass', paired.score(reply | {'arm': 'plain'})['next_prompt'])
+        failed = paired.score(reply | {'rounds': [['detect'], ['quick', 'notes', 'pack_check', 'digest']]})
+        self.assertEqual((failed['failures'], failed['units'], 'next_prompt' in failed), (1, 6, True))
+        for ending in [{'rounds': [['invent']]}, {'rounds': [], 'error': 'timeout'}, {'error': 'not JSON'},
+                       {'world': 'csv-swapped-bad', 'rounds': [['bundle', 'digest']]}]:
+            row = paired.score(reply | ending)
+            self.assertEqual((row['completed'], 'next_prompt' in row), (False, False), ending)
+
     def test_command(self):
         recovery = {'goal': {'data_verified': True}, 'grants': ['restore'], 'actions': [],
                     'packs': [example('packs/recovery')], 'compare_probes': True}
