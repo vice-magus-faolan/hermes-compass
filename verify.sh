@@ -1,12 +1,47 @@
 #!/usr/bin/env bash
 # Use checked-in bytes only; do not expose the host checkout, credentials or daemon.
 set -euo pipefail
-# Each tested Hermes release and the exact upstream commit its image must contain.
-pin=${HERMES_PIN:-0.23.6}
-case $pin in
-    0.23.6) expected=a6d60eda2aa6d0bf59189a79647ca8e35600a141 ;;
-    1.0.7) expected=364f6582025d4c9c85690e1030924699f175b02d ;;
-    *) printf 'unsupported HERMES_PIN %s (tested: 0.23.6, 1.0.7)\n' "$pin" >&2; exit 2 ;;
+fail() { printf '%s\n' "$*" >&2; exit 2; }
+
+releases=() commits=()
+while read -r release commit extra || [[ -n $release ]]; do
+    [[ -z $release || $release == \#* ]] && continue
+    [[ $release =~ ^[0-9]+(\.[0-9]+)+$ && $commit =~ ^[0-9a-f]{40}$ && -z $extra ]] ||
+        fail "hermes-pins.txt: expected 'RELEASE FULL_COMMIT', found '$release $commit $extra'"
+    [[ " ${releases[*]} ${commits[*]} " != *" $release "* && " ${commits[*]} " != *" $commit "* ]] ||
+        fail "hermes-pins.txt: duplicate entry for $release"
+    releases+=("$release") commits+=("$commit")
+done < "$(dirname "${BASH_SOURCE[0]}")/hermes-pins.txt"
+# A second release is needed to prove that the wrong runtime is rejected.
+((${#releases[@]} >= 2)) || fail 'hermes-pins.txt: need at least two releases'
+
+pin=${HERMES_PIN:-${releases[0]}} expected=
+for i in "${!releases[@]}"; do
+    if [[ ${releases[i]} == "$pin" ]]; then expected=${commits[i]}; fi
+done
+[[ -n $expected ]] || fail "unsupported HERMES_PIN $pin (tested: ${releases[*]})"
+
+case ${1:-} in
+    '') ;;
+    --pins)
+        for i in "${!releases[@]}"; do printf '%s %s\n' "${releases[i]}" "${commits[i]}"; done
+        exit ;;
+    --build-args)
+        printf -- '--build-arg HERMES_TAG=v%s --build-arg HERMES_COMMIT=%s\n' "$pin" "$expected"
+        exit ;;
+    --matrix)
+        # Each image is also checked against the next release's pin, which must be refused.
+        separator=
+        printf '{"include":['
+        for i in "${!releases[@]}"; do
+            next=$(((i + 1) % ${#releases[@]}))
+            printf '%s{"pin":"%s","commit":"%s","other":"%s","other_commit":"%s"}' "$separator" \
+                "${releases[i]}" "${commits[i]}" "${releases[next]}" "${commits[next]}"
+            separator=,
+        done
+        printf ']}\n'
+        exit ;;
+    *) fail 'usage: [HERMES_PIN=RELEASE] bash verify.sh [--pins | --build-args | --matrix]' ;;
 esac
 image=${COMPASS_IMAGE:-hermes-compass-tests:$pin}
 run=compass-$$-$RANDOM

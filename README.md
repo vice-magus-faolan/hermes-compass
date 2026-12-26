@@ -42,17 +42,16 @@ The entire shipping plugin is `plugin.yaml`, `__init__.py` and `compass.py` toge
 To reproduce the isolated Hermes smoke, use Docker, Bash and Git. From a source ZIP, initialize a **new disposable** Git repository in the extracted directory and stage the supplied inputs (`git init` then `git add -- compass.py __init__.py plugin.yaml test_compass.py examples trial`). In an existing checkout the verifier reads the index, not unstaged edits. Network is used for image build, not tests:
 
 ```sh
-docker build -t hermes-compass-tests:0.23.6 - < Dockerfile
+docker build $(bash verify.sh --build-args) -t hermes-compass-tests:0.23.6 - < Dockerfile
 bash verify.sh
 ```
 
-The same plugin is tested on stock Hermes 0.23.6 (the default) and 1.0.7. To check 1.0.7, build its image and select the pin:
+The plugin is tested on the stock Hermes releases in [`hermes-pins.txt`](hermes-pins.txt), the only place that lists them. `bash verify.sh --pins` prints them. The first, 0.23.6, is the default. To check another one, set `HERMES_PIN` for both steps:
 
 ```sh
-docker build --build-arg HERMES_TAG=v1.0.7 \
-  --build-arg HERMES_COMMIT=364f6582025d4c9c85690e1030924699f175b02d \
-  -t hermes-compass-tests:1.0.7 - < Dockerfile
-HERMES_PIN=1.0.7 bash verify.sh
+export HERMES_PIN=1.1.1
+docker build $(bash verify.sh --build-args) -t hermes-compass-tests:$HERMES_PIN - < Dockerfile
+bash verify.sh
 ```
 
 `verify.sh` first checks that the image contains the exact upstream commit for `HERMES_PIN` and stops on any other runtime or an untested pin. `COMPASS_IMAGE` selects a different image for the same pin. The script then runs unit tests, native validation and Doctor, loads the adapter into a temporary profile, dispatches through the real registry, unloads it and runs offline replays. No host home, config, credentials, socket or repository mount. `trial/native.py` is a test driver tied to Hermes internals on the tested releases; it is not part of the plugin. Other releases are untested, not known failures. The core planner uses no Hermes imports. See [the replication notes](FINDINGS.md#replicate) for live comparisons, which consume provider resources and are deliberately not run by tests.

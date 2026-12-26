@@ -18,18 +18,18 @@ From the repository root, use Python 3.10 or newer:
 python3 -m unittest -v test_compass
 ```
 
-For the full check, use Git, Bash and Docker. Review the Dockerfile and scripts before running an unfamiliar branch. Stage the changes you want to test and inspect `git diff --cached`: the verifier reads its Python, example and trial inputs from the Git index, not unstaged edits. The Dockerfile and verifier script themselves run from your working tree.
+For the full check, use Git, Bash and Docker. Review the Dockerfile and scripts before running an unfamiliar branch. Stage the changes you want to test and inspect `git diff --cached`: the verifier reads its Python, example and trial inputs from the Git index, not unstaged edits. The Dockerfile, verifier script and `hermes-pins.txt` are read from your working tree.
 
 ```sh
-docker build -t hermes-compass-tests:0.23.6 - < Dockerfile
+docker build $(bash verify.sh --build-args) -t hermes-compass-tests:0.23.6 - < Dockerfile
 bash verify.sh
 ```
 
-This checks the Hermes 0.23.6 baseline. For the other tested release, follow the 1.0.7 commands in the [README](README.md#optional-hermes-tool). The build needs network access. The tests run offline in a disposable container. They check the planner, load the plugin in a temporary Hermes profile and replay the [recorded trials](FINDINGS.md). Some recorded proposals *should* fail; those results are part of the experiment. No API key or new model calls are needed.
+This checks the Hermes 0.23.6 baseline. For another tested release, follow the `HERMES_PIN` commands in the [README](README.md#optional-hermes-tool). The build needs network access. The tests run offline in a disposable container. They check the planner, load the plugin in a temporary Hermes profile and replay the [recorded trials](FINDINGS.md). Some recorded proposals *should* fail; those results are part of the experiment. No API key or new model calls are needed.
 
 ## Open a pull request
 
-Target `main`. Summarize the change, the checks you ran and their results. Name any check you could not run and why. CI runs the full verifier against each tested Hermes release on pull requests and pushes to `main` because the CLI, plugin and trials share one planner. It also confirms that each image is rejected under the other release's pin. To add a release, update the tested pins in `verify.sh`, the CI matrix and the README together.
+Target `main`. Summarize the change, the checks you ran and their results. Name any check you could not run and why. CI runs the full verifier against each tested Hermes release on pull requests and pushes to `main` because the CLI, plugin and trials share one planner. It also confirms that each image is rejected under a different release's pin. To add a release, add its version and full upstream commit to `hermes-pins.txt`; the verifier, image build and CI matrix follow.
 
 Keep credentials, real profiles, raw conversations and private logs out of commits, issues and CI output. Preserve the original trial data, including failures. Label new observations separately from offline replays and distinguish model usage from monetary costs.
 

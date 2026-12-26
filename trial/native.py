@@ -37,9 +37,10 @@ with tempfile.TemporaryDirectory() as scratch:
         shutil.copyfile(name, dest / name)
     (home / 'config.yaml').write_text('plugins:\n  enabled: [hermes-compass]\n')
     token = set_hermes_home_override(home)
-    # The plugin registers into this profile's overlay; check that scope, not the active one.
-    scope = registry.current_scope_key()
     manager = PluginManager(scope_key=str(home))
+    # Tools are registered in the overlay of the manager that loaded them. Look there both times:
+    # a lookup in whichever profile is active could miss a registration left behind by unload.
+    scope = manager.scope_key
     try:
         manager.discover_and_load()
         assert registry.get_entry('compass_plan', scope=scope) is not None, manager.list_plugins()
