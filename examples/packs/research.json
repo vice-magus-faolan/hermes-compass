@@ -1,0 +1,11 @@
+{
+  "actions": [
+    {"name": "check_saved_notes", "probe": "notes_current", "cost": 1},
+    {"name": "reuse_notes", "pre": {"notes_current": true}, "effects": {"sources": true}, "changes": ["sources"], "cost": 1},
+    {"name": "gather_sources", "effects": {"sources": true}, "changes": ["sources"], "cost": 4},
+    {"name": "extract_claims", "pre": {"sources": true}, "effects": {"claims": true}, "changes": ["claims"], "cost": 3},
+    {"name": "cross_check", "pre": {"claims": true, "claims_checked": null}, "effects": {"claims_checked": true}, "cost": 2},
+    {"name": "write_report", "pre": {"claims_checked": true}, "effects": {"report": true}, "cost": 2}
+  ],
+  "depends": {"claims": ["sources"], "claims_checked": ["claims"], "report": ["claims"]}
+}

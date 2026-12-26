@@ -1,0 +1,48 @@
+# Paired agent trial: plain or with Compass advice
+
+Decide these rules before the first call and keep every result. This is a small comparison, not a benchmark. No results have been recorded here yet. Offline results are in [FINDINGS](../FINDINGS.md) and come from scripts, not agents.
+
+**Question:** given the same job and the same facts, does Compass advice change completed work, wasted units, mistakes or reported tokens enough to be worth preparing?
+
+## Fixed plan
+
+Use one reviewed commit, one model, one profile and the same limits for all runs. Start a new conversation for each run, without tools that could run or look up anything. Four pairs, eight conversations:
+
+| Pair | World | Goes first | Why |
+|---|---|---|---|
+| 1 | `engine-missing` | plain | Observing first should help |
+| 2 | `engine-bad` | assisted | Observing first should lose to the direct rebuild |
+| 3 | `csv-swapped-bad` | plain | An old pass must not count |
+| 4 | `costly-probe-good` | assisted | Compass's worst-case rule should lose |
+
+The world names give away the answer. Never show them to the agent.
+
+## Run it
+
+1. Print the first message. The arms differ only in the advice at the end:
+
+   ```sh
+   python3 trial/paired.py --prompt engine-missing
+   python3 trial/paired.py --prompt engine-missing --assisted
+   ```
+
+2. Send it unchanged. Save the list from `actions` as a round in a **new** file. Do not fix the reply or run it yourself:
+
+   ```json
+   [{"pair": 1, "arm": "plain", "world": "engine-missing", "model": "label from the session",
+     "rounds": [["detect"]], "usage": null, "seconds": null, "error": null}]
+   ```
+
+3. Score the file with `python3 trial/paired.py --score FILE`. If the row has `next_prompt`, send that text in the same conversation, append the new round and score again. Both arms get the same report of what happened; the assisted arm also gets advice for the new situation. Without `next_prompt`, the run is over.
+
+A run ends when a route finishes, an action name is unknown, or after six rounds. A reply that is not usable JSON, a provider error or a timeout also ends it: put the reason in `error`, keep the earlier rounds and do not retry. JSON inside a code fence is usable.
+
+## Record and report
+
+- `usage`: the token fields exactly as the CLI reports them, summed over the rounds. Use null when they are missing. Do not estimate. `seconds`: wall time, which includes provider delays.
+- `completed` comes from the real bytes, the current check and the digest, not from what the agent said. `false_success` means the route finished but that check rejected the result.
+- `units` counts everything spent, including failed work and detection. Never report only the last successful part or the predicted cost.
+- Report the effort of preparing the action model separately. `python3 trial/paired.py` prints its size in bytes. The time to write it was not measured.
+- Show all eight rows, including failures, before any summary. With one run per cell, describe differences and do not claim an average effect, savings or general productivity.
+
+**Recommend Compass** for this kind of job only if the assisted arm avoids a mistake or wasted units that the plain arm makes, and not merely because both arms chose the same route. If the arms match, recommend the simpler method.

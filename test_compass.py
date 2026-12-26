@@ -3,6 +3,7 @@ import json
 import subprocess
 import sys
 import unittest
+import unittest.mock
 from pathlib import Path
 
 from compass import answer, solve
@@ -83,8 +84,246 @@ class PlannerTests(unittest.TestCase):
                          {'actions': [dict(name='x', effects={'a': True}, cost=-1)]}]:
             self.assertEqual(answer(p | override)['status'], 'bad_input')
 
+    def test_compare_probes_recommends_observing(self):
+        p = example('export') | {'state': {}, 'compare_probes': True}
+        original = copy.deepcopy(p)
+        result = solve(p)
+        self.assertEqual((result['status'], result['action'], result['observe'], result['worst_total']),
+                         ('observe_first', 'detect', 'engine', 9))
+        self.assertEqual(result['comparison']['direct'], {'status': 'planned', 'cost': 10, 'route': ['all_local']})
+        row, = result['comparison']['probes']
+        self.assertEqual((row['cost'] + row['if_true']['cost'], row['cost'] + row['if_false']['cost']), (7, 9))
+        # Outcomes stay hypothetical: no steps, no predicted state, and the input is untouched.
+        self.assertFalse({'steps', 'predicted', 'cost'} & result.keys())
+        self.assertEqual(p, original)
+        for engine, branch in [(True, 'if_true'), (False, 'if_false')]:
+            observed = solve(p | {'state': {'engine': engine}})
+            self.assertEqual((observed['status'], route(observed)), ('planned', row[branch]['route']))
+            self.assertEqual(observed['comparison']['probes'], [])
+        # The default search is unchanged: it plans around the unknown and only names the probe.
+        plain = solve(example('export') | {'state': {}})
+        self.assertEqual((route(plain), plain['investigate_now'], 'comparison' in plain), (['all_local'], ['detect'], False))
+
+    def test_compare_probes_prefers_direct(self):
+        direct = {'name': 'direct', 'effects': {'done': True}, 'cost': 5}
+        ways = [{'name': 'yes', 'pre': {'x': True}, 'effects': {'done': True}, 'cost': 1},
+                {'name': 'no', 'pre': {'x': False}, 'effects': {'done': True}, 'cost': 3}]
+
+        def ask(probe, actions=(direct, *ways), **request):
+            return solve({'goal': {'done': True}, 'actions': [*actions, {'name': 'look', 'probe': 'x'} | probe],
+                          'compare_probes': True} | request)
+
+        self.assertEqual(ask({'cost': 1})['worst_total'], 4)
+        self.assertEqual(ask({'cost': 2})['status'], 'planned')  # 2 + 3 ties with 5
+        self.assertIn('skipped', ask({'cost': 5})['comparison']['probes'][0])
+        # Only one outcome helps, so the worst case is the direct route plus the probe.
+        self.assertEqual(ask({'cost': 1}, (direct, ways[0]))['comparison']['probes'][0]['worst_total'], 6)
+        for request in [{'state': {'x': False}}, {'state': {'x': True}}]:
+            self.assertEqual(ask({'cost': 1}, **request)['comparison']['probes'], [])
+        for unavailable in [{'requires': ['look']}, {'pre': {'open': True}}]:
+            result = ask({'cost': 1} | unavailable)
+            self.assertEqual((route(result), result['comparison']['probes']), (['direct'], []))
+        self.assertEqual(ask({'cost': 1, 'requires': ['look']}, grants=['look'])['status'], 'observe_first')
+        self.assertEqual(ask({'cost': 0}, state={'done': True})['cost'], 0)
+
+    def test_compare_probes_without_direct_route(self):
+        ways = [{'name': 'yes', 'pre': {'x': True}, 'effects': {'done': True}, 'cost': 1},
+                {'name': 'no', 'pre': {'x': False}, 'effects': {'done': True}, 'cost': 3}]
+        look = {'name': 'look', 'probe': 'x', 'cost': 2}
+        p = {'goal': {'done': True}, 'actions': [*ways, look], 'compare_probes': True}
+        self.assertEqual(solve(p)['worst_total'], 5)
+        self.assertEqual(solve(p)['comparison']['direct'], {'status': 'exhausted_model'})
+        # An outcome with no route left is reported, never hidden behind the one that works.
+        stuck = solve(p | {'actions': [ways[0], look]})
+        self.assertEqual(stuck['status'], 'exhausted_model')
+        self.assertEqual(stuck['comparison']['probes'][0]['if_false'], {'status': 'exhausted_model'})
+        self.assertNotIn('worst_total', stuck['comparison']['probes'][0])
+
+    def test_compare_probes_ties_and_shared_limits(self):
+        ways = [{'name': f'{fact}_{value}', 'pre': {fact: value}, 'effects': {'done': True}, 'cost': 1}
+                for fact in 'xy' for value in (True, False)]
+        probes = [{'name': 'see_' + fact, 'probe': fact, 'cost': 1} for fact in 'yx']
+        p = {'goal': {'done': True}, 'actions': [*ways, *probes], 'compare_probes': True}
+        self.assertEqual(solve(p)['action'], 'see_y')  # equal totals: request order decides
+        self.assertEqual(solve(p | {'actions': [*ways, *probes[::-1]]})['action'], 'see_x')
+        full = solve(p)
+        self.assertTrue(full['comparison']['complete'])
+        # One allowance covers everything: direct uses 1 expansion, each outcome 1 more.
+        short = solve(p | {'limit': 3})
+        self.assertEqual((short['status'], short['expanded'], short['comparison']['complete']), ('observe_first', 3, False))
+        self.assertEqual(short['comparison']['probes'][1]['if_true'], {'status': 'limit', 'bound': 'expansions'})
+        for limit in (0, 1, 2):
+            self.assertEqual((solve(p | {'limit': limit})['status'], solve(p | {'limit': limit})['expanded']), ('limit', limit))
+        # A settled direct route survives an unfinished comparison.
+        direct = {'name': 'direct', 'effects': {'done': True}, 'cost': 9}
+        result = solve(p | {'actions': [direct, *ways, *probes], 'limit': 1})
+        self.assertEqual((route(result), result['comparison']['complete']), (['direct'], False))
+        with unittest.mock.patch('compass.MAX_STATES', 3):
+            result = solve(p | {'limit': 3})
+            self.assertEqual((result['status'], result['bound']), ('limit', 'states'))
+
+    def test_dependencies_invalidate_transitively(self):
+        chain = {'built': ['source'], 'tested': ['built'], 'released': ['tested'], 'docs_checked': ['docs']}
+        p = {'state': dict.fromkeys(['source', 'built', 'tested', 'released', 'docs', 'docs_checked'], True),
+             'goal': {'tested': True}, 'actions': [], 'depends': chain}
+        self.assertEqual((solve(p)['invalidated'], solve(p)['status']), ([], 'planned'))
+        self.assertEqual(solve(p | {'changed': ['source']})['invalidated'], ['built', 'released', 'tested'])
+        self.assertEqual(solve(p | {'changed': ['tested']})['invalidated'], ['released'])
+        self.assertEqual(solve(p | {'changed': ['source']})['status'], 'exhausted_model')
+        self.assertEqual(solve(p | {'changed': ['source'], 'goal': {'source': True, 'docs_checked': True}})['cost'], 0)
+        readme = {'state': dict.fromkeys(['source', 'built', 'tested', 'docs'], True), 'goal': {'tested': True},
+                  'actions': [], 'depends': {'built': ['source'], 'tested': ['built']}, 'changed': ['source']}
+        self.assertEqual(solve(readme)['invalidated'], ['built', 'tested'])
+        # A failed check on old content is as outdated as a passing one.
+        self.assertEqual(solve(p | {'changed': ['source'], 'state': {'tested': False}})['invalidated'], ['tested'])
+        # An old receipt on the input has the same reach. A current receipt protects only its own fact.
+        receipts = {'source': {'source': 'git', 'revision': 'A'}, 'tested': {'source': 'ci', 'revision': 'B'}}
+        result = solve(p | {'revision': 'B', 'evidence': receipts})
+        self.assertEqual((result['stale'], result['invalidated']), (['source'], ['built', 'released']))
+        self.assertNotIn('invalidated', solve({k: v for k, v in p.items() if k != 'depends'}))
+
+    def test_dependencies_in_replay_and_search(self):
+        actions = [{'name': 'edit', 'effects': {'source': True, 'fixed': True}, 'changes': ['source'], 'cost': 1},
+                   {'name': 'test', 'pre': {'source': True, 'tested': None}, 'effects': {'tested': True}, 'cost': 2},
+                   {'name': 'edit_and_test', 'effects': {'source': True, 'fixed': True, 'tested': True},
+                    'changes': ['source'], 'cost': 4}]
+        p = {'state': {'source': True, 'tested': True, 'approved': True, 'notes': True},
+             'goal': {'fixed': True, 'tested': True}, 'actions': actions,
+             'depends': {'tested': ['source'], 'approved': ['tested']}}
+        # The Boolean stays true, so only the declared change can reveal that the check is outdated.
+        edited = solve(p | {'validate': ['edit']})
+        self.assertEqual((edited['status'], edited['steps'][0]['invalidates']), ('incomplete', ['approved', 'tested']))
+        self.assertIs(edited['predicted']['notes'], True)
+        self.assertEqual(route(solve(p)), ['edit', 'test'])
+        combined = solve(p | {'validate': ['edit_and_test']})
+        self.assertEqual((combined['status'], combined['predicted']['approved']), ('valid', None))
+        self.assertEqual(combined['steps'][0]['invalidates'], ['approved'])
+        undeclared = [{k: v for k, v in a.items() if k != 'changes'} for a in actions]
+        self.assertEqual(route(solve(p | {'actions': undeclared})), ['edit'])
+        # A new Boolean value is a change in itself.
+        self.assertEqual(route(solve(p | {'actions': undeclared, 'state': {'source': False, 'tested': True}})), ['edit', 'test'])
+
+    def test_dependencies_replace_handwritten_invalidation(self):
+        p = example('export')
+        derived = {'verified': ['csv'], 'zipped': ['csv', 'notes'], 'hashed': ['zipped']}
+        declared = copy.deepcopy(p) | {'depends': derived}
+        for a in declared['actions']:
+            if 'effects' in a:
+                a['changes'] = [k for k in ('csv', 'notes', 'zipped') if a['effects'].get(k)]
+                a['effects'] = {k: v for k, v in a['effects'].items() if v}
+        for state in [{'engine': True}, {'engine': False}, {}, {'csv': True, 'verified': True, 'notes': True},
+                      {'engine': False, 'csv': True, 'notes': True, 'zipped': True, 'hashed': True}]:
+            self.assertEqual(route(solve(p | {'state': state})), route(solve(declared | {'state': state})))
+
+    def test_branches_respect_dependencies(self):
+        # The rebuild replaces the CSV, so an old pass must be rechecked inside each outcome too.
+        p = example('export') | {'depends': {'verified': ['csv']}, 'changed': ['csv'], 'compare_probes': True,
+                                 'state': {'csv': True, 'verified': True, 'notes': True}, 'goal': {'verified': True}}
+        p['actions'] = [a for a in p['actions'] if a['name'] in ('quick', 'portable', 'pack_check', 'detect')]
+        result = solve(p)
+        self.assertEqual((result['invalidated'], route(result)), (['verified'], ['pack_check']))
+        self.assertEqual(result['comparison']['probes'][0]['if_true']['route'], ['pack_check'])
+
+    def test_dependency_errors(self):
+        p = {'state': {'a': True}, 'goal': {'b': True}, 'actions': [], 'depends': {'b': ['a']}}
+        self.assertEqual(answer(p)['status'], 'exhausted_model')
+        write = {'name': 'w', 'effects': {'a': True}}
+        for override in [{'depends': {'b': ['a'], 'a': ['b']}}, {'depends': {'a': ['a']}}, {'depends': {'b': 'a'}},
+                         {'depends': ['b']}, {'changed': ['typo']}, {'changed': 'a'}, {'depends': {}, 'changed': ['a']},
+                         {'actions': [write | {'changes': ['typo']}]},
+                         {'actions': [{'name': 'see', 'probe': 'a', 'changes': ['a']}]},
+                         {'compare_probes': 1}, {'compare_probes': True, 'validate': []}]:
+            self.assertEqual(answer(p | override)['status'], 'bad_input', override)
+        self.assertIn('circular depends', answer(p | {'depends': {'b': ['a'], 'a': ['b']}})['error'])
+
+    def test_packs_compose(self):
+        packs = {name: example('packs/' + name) for name in ('debugging', 'recovery', 'research', 'review', 'deployment')}
+        ship = {'actions': [], 'packs': [packs[k] for k in ('debugging', 'review', 'deployment')],
+                'grants': ['edit', 'staging'], 'goal': {'reviewed': True, 'smoke_passed': True, 'rollback_ready': True}}
+        plan = solve(ship | {'state': {'symptom': True}})
+        self.assertEqual(route(plan)[:6], ['reproduce', 'bisect', 'fix', 'run_tests', 'request_review', 'build_artifact'])
+        self.assertEqual(plan['cost'], 21)
+        # Findings force an edit, which outdates the test and the staged build from another pack.
+        done = dict.fromkeys(['change', 'tested', 'artifact', 'staged', 'smoke_passed', 'rollback_ready'], True)
+        again = solve(ship | {'state': done | {'reviewed': False}})
+        self.assertEqual(again['steps'][0]['action'], 'address_findings')
+        self.assertEqual(again['steps'][0]['invalidates'], sorted(done.keys() - {'change'} | {'reviewed'}))
+        self.assertEqual(again['cost'], 14)
+        # The review pack alone cannot retest; it says so instead of reusing the old pass.
+        alone = ship | {'packs': [packs['review']], 'goal': {'reviewed': True}}
+        self.assertEqual(solve(alone | {'state': {'change': True, 'tested': True, 'reviewed': False}})['status'], 'exhausted_model')
+        self.assertEqual(solve(ship | {'state': {'symptom': True}, 'grants': []})['status'], 'exhausted_model')
+        everything = {'actions': [], 'packs': list(packs.values()), 'grants': ['edit', 'staging', 'restore', 'operate'],
+                      'goal': {'service_up': True, 'report': True}, 'compare_probes': True}
+        self.assertEqual((solve(everything)['action'], solve(everything)['worst_total']), ('check_backup', 21))
+
+    def test_pack_probe_worth(self):
+        def ask(name, goal, **request):
+            return solve({'actions': [], 'packs': [example('packs/' + name)], 'goal': goal, 'compare_probes': True,
+                          'grants': ['edit', 'restore', 'operate']} | request)
+        recovery = ask('recovery', {'service_up': True})
+        self.assertEqual((recovery['status'], recovery['comparison']['direct']['cost'], recovery['worst_total']), ('observe_first', 15, 10))
+        # A cheap look that pays off only one way loses on the worst case, however likely it seems.
+        for name, goal, state, direct, totals in [('debugging', {'tested': True}, {'symptom': True}, 12, (7, 13)),
+                                                  ('research', {'report': True}, {}, 11, (9, 12))]:
+            result = ask(name, goal, state=state)
+            row, = result['comparison']['probes']
+            self.assertEqual((result['status'], result['cost']), ('planned', direct))
+            self.assertEqual((row['cost'] + row['if_true']['cost'], row['cost'] + row['if_false']['cost']), totals)
+
+    def test_pack_collisions_and_bounds(self):
+        pack = example('packs/review')
+        p = {'goal': {'reviewed': True}, 'actions': [], 'packs': [pack]}
+        self.assertEqual(answer(p | {'packs': [pack, pack]})['error'], 'duplicate action: request_review')
+        self.assertEqual(answer(p | {'actions': pack['actions'][:1]})['error'], 'duplicate action: request_review')
+        # Dependencies for one fact add up. A later pack cannot quietly drop an earlier input.
+        extra = {'actions': [], 'depends': {'reviewed': ['policy']}}
+        state = {'change': True, 'policy': True, 'reviewed': True}
+        for changed in (['change'], ['policy']):
+            result = solve(p | {'packs': [pack, extra], 'state': state, 'changed': changed})
+            self.assertEqual(result['invalidated'], ['reviewed'])
+        filler = [{'name': f'a{i}', 'effects': {'x': True}} for i in range(63)]
+        wide = {'actions': [], 'depends': {'z': [f'f{i}' for i in range(63)]}}
+        for override in [{'actions': filler}, {'packs': [pack, wide]}, {'packs': [{'actions': []}] * 17}, {'packs': pack},
+                         {'packs': [pack, {'actions': [], 'depends': {'change': ['reviewed']}}]},
+                         {'packs': [pack | {'grants': ['edit']}]}, {'packs': [pack | {'state': {'tested': True}}]},
+                         {'packs': [{}]}, {'packs': [None]}]:
+            self.assertEqual(answer(p | override)['status'], 'bad_input', override)
+        self.assertEqual(answer(p | {'actions': filler[:62]})['status'], 'exhausted_model')
+
+    def test_paired_outcomes(self):
+        sys.path.insert(0, 'trial')
+        self.addCleanup(sys.path.remove, 'trial')
+        import paired
+        table = paired.compare()
+        units = {world: [rows[s]['units'] if rows[s]['completed'] else None for s in paired.STRATEGIES]
+                 for world, rows in table.items()}
+        # default, receipts, simple conditional, Compass. None: the final check rejected the result.
+        self.assertEqual(units, {
+            'engine-missing': [10, 10, 9, 9], 'engine-good': [10, 10, 7, 7], 'engine-bad': [10, 10, 13, 13],
+            'costly-probe-missing': [10, 10, 11, 10], 'costly-probe-good': [10, 10, 9, 10],
+            'known-engine-bad': [12, 12, 12, 12], 'csv-swapped-bad': [None, 10, 10, 10], 'csv-swapped-good': [None, 4, 4, 4]})
+        for world, rows in table.items():
+            for strategy, row in rows.items():
+                self.assertEqual(row['false_success'], strategy == 'default' and world.startswith('csv-swapped'))
+        # Scoring plumbing on made-up replies, not agent results.
+        reply = {'pair': 0, 'arm': 'assisted', 'world': 'engine-bad', 'rounds': [['detect']], 'usage': None}
+        first = paired.score(reply)
+        self.assertEqual((first['completed'], first['units'], first['last']), (False, 1, 'engine=true'))
+        self.assertIn('Compass advice', first['next_prompt'])
+        self.assertNotIn('Compass', paired.score(reply | {'arm': 'plain'})['next_prompt'])
+        failed = paired.score(reply | {'rounds': [['detect'], ['quick', 'notes', 'pack_check', 'digest']]})
+        self.assertEqual((failed['failures'], failed['units'], 'next_prompt' in failed), (1, 6, True))
+        for ending in [{'rounds': [['invent']]}, {'rounds': [], 'error': 'timeout'}, {'error': 'not JSON'},
+                       {'world': 'csv-swapped-bad', 'rounds': [['bundle', 'digest']]}]:
+            row = paired.score(reply | ending)
+            self.assertEqual((row['completed'], 'next_prompt' in row), (False, False), ending)
+
     def test_command(self):
+        recovery = {'goal': {'data_verified': True}, 'grants': ['restore'], 'actions': [],
+                    'packs': [example('packs/recovery')], 'compare_probes': True}
         for raw, code, status in [(b'{"goal":{},"goal":true}', 2, 'bad_input'),
+                                  (json.dumps(recovery).encode(), 0, 'observe_first'),
                                   (Path('examples/change.json').read_bytes(), 0, 'planned')]:
             proc = subprocess.run([sys.executable, 'compass.py'], input=raw, capture_output=True)
             self.assertEqual((proc.returncode, json.loads(proc.stdout)['status']), (code, status))

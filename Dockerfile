@@ -1,9 +1,9 @@
 # Optional native test environment only. No project files or user configuration.
-# Defaults build the 0.23.6 baseline. For another tested release pass both build arguments;
-# the build fails unless the tag resolves to exactly that upstream commit.
+# Get both build arguments from `bash verify.sh --build-args`, which reads hermes-pins.txt.
+# The build fails without them or if the tag does not resolve to exactly that commit.
 FROM python:3.14-slim
-ARG HERMES_TAG=v0.23.6
-ARG HERMES_COMMIT=a6d60eda2aa6d0bf59189a79647ca8e35600a141
+ARG HERMES_TAG
+ARG HERMES_COMMIT
 RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates build-essential
 WORKDIR /opt/hermes
 ENV HERMES_RUNTIME_DIR=/opt/hermes/tools

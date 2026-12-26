@@ -1,0 +1,9 @@
+{
+  "actions": [
+    {"name": "build_artifact", "pre": {"change": true, "tested": true, "reviewed": true}, "effects": {"artifact": true}, "changes": ["artifact"], "cost": 2},
+    {"name": "stage_artifact", "pre": {"artifact": true}, "effects": {"staged": true}, "changes": ["staged"], "cost": 2, "requires": ["staging"]},
+    {"name": "smoke_test", "pre": {"staged": true, "smoke_passed": null}, "effects": {"smoke_passed": true}, "cost": 1},
+    {"name": "rehearse_rollback", "pre": {"staged": true}, "effects": {"rollback_ready": true}, "cost": 2, "requires": ["staging"]}
+  ],
+  "depends": {"artifact": ["change"], "staged": ["artifact"], "smoke_passed": ["staged"], "rollback_ready": ["staged"]}
+}

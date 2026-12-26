@@ -1,5 +1,5 @@
 name: hermes-compass
-version: "0.1.0-alpha.1"
+version: "0.2.0-alpha.1"
 manifest_version: 2
 api_version: 1
 description: Advisory cost search or replay over a caller-supplied snapshot. No execution.
