@@ -35,13 +35,15 @@ The world names give away the answer. Never show them to the agent.
 
 3. Score the file with `python3 trial/paired.py --score FILE`. If the row has `next_prompt`, send that text in the same conversation, append the new round and score again. Both arms get the same report of what happened; the assisted arm also gets advice for the new situation. Without `next_prompt`, the run is over.
 
-A run ends when a route finishes, an action name is unknown, or after six rounds. A reply that is not usable JSON, a provider error or a timeout also ends it: put the reason in `error`, keep the earlier rounds and do not retry. JSON inside a code fence is usable.
+A run ends when a route finishes (even if the job is not done), an action name is unknown, a reply lists more than 64 actions, or after six rounds. None of the actions in an over-long reply are performed. A reply that is not usable JSON, a provider error or a timeout also ends it: put the reason in `error`, keep the earlier rounds and do not retry. JSON inside a code fence is usable.
+
+Do not send or record another round once a run has ended. The scorer never performs such rounds: it scores the run as it stood and counts them in `rejected_rounds`. That should be 0. If it is not, say so when reporting the row.
 
 ## Record and report
 
 - `usage`: the token fields exactly as the CLI reports them, summed over the rounds. Use null when they are missing. Do not estimate. `seconds`: wall time, which includes provider delays.
 - `completed` comes from the real bytes, the current check and the digest, not from what the agent said. `false_success` means the route finished but that check rejected the result.
-- `units` counts everything spent, including failed work and detection. Never report only the last successful part or the predicted cost.
+- `units` counts everything spent, including failed work and detection. A failed `detect` costs its full price. Never report only the last successful part or the predicted cost.
 - Report the effort of preparing the action model separately. `python3 trial/paired.py` prints its size in bytes. The time to write it was not measured.
 - Show all eight rows, including failures, before any summary. With one run per cell, describe differences and do not claim an average effect, savings or general productivity.
 

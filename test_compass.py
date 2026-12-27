@@ -319,6 +319,60 @@ class PlannerTests(unittest.TestCase):
             row = paired.score(reply | ending)
             self.assertEqual((row['completed'], 'next_prompt' in row), (False, False), ending)
 
+    def score(self, world, *rounds, **fields):
+        """Score a made-up conversation, not an agent result."""
+        with unittest.mock.patch.object(sys, 'path', ['trial', *sys.path]):
+            import paired
+        return paired.score({'pair': 0, 'arm': 'plain', 'world': world, 'rounds': list(rounds), **fields})
+
+    def test_paired_failed_detect_costs_full_price(self):
+        for world, units in [('costly-probe-good', 6), ('costly-probe-missing', 6), ('engine-good', 2)]:
+            row = self.score(world, ['detect'], ['detect'])
+            self.assertEqual((row['units'], row['failures'], row['last']), (units, 1, 'already known'), world)
+            self.assertIn(f'Units spent so far: {units}.', row['next_prompt'])
+        row = self.score('known-engine-bad', ['detect'])
+        self.assertEqual((row['units'], row['failures'], row['last']), (1, 1, 'already known'))
+
+    def test_paired_rejects_rounds_after_the_end(self):
+        rebuild = ['all_local']
+        row = self.score('engine-missing', ['notes'], rebuild)
+        self.assertEqual((row['completed'], row['false_success'], row['units'], row['events']),
+                         (False, True, 1, ['notes']))
+        usage = {'total_tokens': 7}
+        for world, legal, last in [
+                ('engine-missing', [['notes']], 'finished'),  # ended without the job being done
+                ('engine-missing', [rebuild], 'finished'),
+                ('engine-missing', [['detect'], ['notes']], 'finished'),
+                ('engine-missing', [['notes', 'invent', 'notes']], 'refused'),
+                ('engine-missing', [['detect']] * 6, 'already known')]:
+            alone = self.score(world, *legal, usage=usage, error='late timeout')
+            self.assertEqual((alone['last'], alone['rounds'], alone['rejected_rounds']), (last, len(legal), 0))
+            for surplus in ([rebuild], [['notes'], rebuild], [None]):
+                row = self.score(world, *legal, *surplus, usage=usage, error='late timeout')
+                # The surplus is reported, and nothing else about the run changes.
+                self.assertEqual(row, alone | {'rejected_rounds': len(surplus)})
+                self.assertNotIn('next_prompt', self.score(world, *legal, *surplus))
+
+    def test_paired_limits_actions_per_reply(self):
+        for reply in (['notes'] * 65, ['all_local'] + ['static'] * 64, 'detect', None):
+            row = self.score('engine-missing', ['detect'], reply, ['all_local'])
+            self.assertEqual((row['last'], row['events'], row['units'], row['failures']),
+                             ('invalid action list', ['detect'], 1, 1), str(reply)[:40])
+            self.assertEqual((row['completed'], row['false_success'], row['rounds'], row['rejected_rounds'],
+                              'next_prompt' in row), (False, False, 2, 1, False), str(reply)[:40])
+        # The limit is per reply, not per conversation.
+        row = self.score('engine-missing', ['notes'] * 63 + ['detect'], ['all_local'] + ['static'] * 63)
+        self.assertEqual((row['completed'], row['units'], len(row['events'])), (True, 64 + 10 + 63, 128))
+
+    def test_paired_continues_until_the_sixth_round(self):
+        rounds = [['detect'], ['quick'], ['runtime'], ['detect'], ['bundle']]  # reveals or fails each time
+        row = self.score('engine-missing', *rounds)
+        self.assertEqual((row['rounds'], row['failures'], row['units']), (5, 4, 7))
+        self.assertIn('Your last actions ran until: missing inputs. Units spent so far: 7.', row['next_prompt'])
+        row = self.score('engine-missing', *rounds, ['notes', 'portable', 'pack_check', 'digest'])
+        self.assertEqual((row['completed'], row['rounds'], row['units']), (True, 6, 15))
+        self.assertNotIn('next_prompt', row)
+
     def test_command(self):
         recovery = {'goal': {'data_verified': True}, 'grants': ['restore'], 'actions': [],
                     'packs': [example('packs/recovery')], 'compare_probes': True}
