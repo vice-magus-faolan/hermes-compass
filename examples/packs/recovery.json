@@ -1,0 +1,11 @@
+{
+  "actions": [
+    {"name": "check_backup", "probe": "backup_usable", "cost": 1},
+    {"name": "restore_backup", "pre": {"backup_usable": true}, "effects": {"data": true}, "changes": ["data"], "cost": 3, "requires": ["restore"]},
+    {"name": "replay_log", "pre": {"backup_usable": false}, "effects": {"data": true}, "changes": ["data"], "cost": 6, "requires": ["restore"]},
+    {"name": "rebuild_data", "effects": {"data": true}, "changes": ["data"], "cost": 12, "requires": ["restore"]},
+    {"name": "check_integrity", "pre": {"data": true, "data_verified": null}, "effects": {"data_verified": true}, "cost": 2},
+    {"name": "resume_service", "pre": {"data_verified": true}, "effects": {"service_up": true}, "cost": 1, "requires": ["operate"]}
+  ],
+  "depends": {"data_verified": ["data"]}
+}

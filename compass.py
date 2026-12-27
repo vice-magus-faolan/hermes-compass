@@ -5,6 +5,7 @@ import heapq
 import json
 import sys
 from dataclasses import dataclass
+from graphlib import CycleError, TopologicalSorter
 from itertools import count
 
 Facts = dict[str, bool | None]
@@ -61,22 +62,69 @@ class Action:
     cost: int
     denied: list[str]
     probe: str | None
+    changes: list[str]
 
     def applies(self, state):
         return not self.denied and not missing(state, self.pre)
 
+    def after(self, state, dependents):
+        # The action's own effects are applied last: it may replace an input and recheck the result.
+        changed = self.changes + [k for k, v in self.effects.items() if state.get(k) is not v]
+        return outdate(state, changed, dependents) | self.effects
+
 
 def action(item, grants):
-    fields(item, 'name pre effects cost requires probe')
+    fields(item, 'name pre effects cost requires probe changes')
     effects = facts(item.get('effects', {}))
     probe = label(item['probe']) if 'probe' in item else None
+    changes = names(item.get('changes', []))
     check(bool(effects) != bool(probe), 'choose nonempty effects OR an observation-only probe')
+    check(not (probe and changes), 'a probe observes; it cannot declare changes')
     return Action(label(item.get('name')), facts(item.get('pre', {})), effects,
                   integer(item.get('cost', 1), 1000000),
-                  sorted(set(names(item.get('requires', []))) - grants), probe)
+                  sorted(set(names(item.get('requires', []))) - grants), probe, changes)
 
 
-def snapshot(problem):
+def combine(problem):
+    """Join the request's actions and dependencies with its reusable packs."""
+    packs = problem.get('packs', [])
+    check(isinstance(packs, list) and len(packs) <= 16, 'expected up to 16 packs')
+    for pack in packs:
+        fields(pack, 'actions depends')
+    specs, inputs = [], {}
+    for part in [problem, *packs]:
+        actions, depends = part.get('actions'), part.get('depends', {})
+        check(isinstance(actions, list) and len(specs) + len(actions) <= 64, 'expected up to 64 actions')
+        check(isinstance(depends, dict) and len(depends) <= 64, 'expected depends by fact')
+        specs += actions
+        for name, sources in depends.items():
+            inputs.setdefault(label(name), set()).update(names(sources))
+    return specs, inputs
+
+
+def downstream(inputs):
+    """Map each input to every fact derived from it, directly or through other facts."""
+    try:
+        order = [*TopologicalSorter({k: sorted(v) for k, v in inputs.items()}).static_order()]
+    except CycleError as exc:
+        raise ValueError('circular depends: ' + ', '.join(exc.args[1])) from None
+    dependents = {}
+    for name in reversed(order):  # derived facts first, so each one's own set is complete
+        for source in inputs.get(name, ()):
+            dependents.setdefault(source, set()).update({name}, dependents.get(name, ()))
+    return dependents
+
+
+def outdate(state, changed, dependents, fresh=()):
+    lost = set().union(*(dependents.get(name, ()) for name in changed)).difference(fresh)
+    return {k: None if k in lost else v for k, v in state.items()}
+
+
+def forgotten(before, after):
+    return sorted(k for k, v in before.items() if v is not None and after[k] is None)
+
+
+def snapshot(problem, dependents):
     state = facts(problem.get('state', {}))
     revision = problem.get('revision')
     evidence = problem.get('evidence', {})
@@ -89,7 +137,13 @@ def snapshot(problem):
         if label(record.get('revision')) != label(revision):
             stale.append(name)
             state[name] = None
-    return state, stale
+    changed = names(problem.get('changed', []))
+    check(dependents or not changed, 'changed has no meaning without depends')
+    for name in changed:
+        check(name in state or name in dependents, 'changed names an unknown fact: ' + name)
+    # A receipt for the current revision was taken after the change, so it protects its own fact.
+    current = outdate(state, stale + changed, dependents, evidence.keys() - set(stale))
+    return current, stale, forgotten(state, current)
 
 
 def relevant(state, goal, actions):
@@ -105,17 +159,22 @@ def relevant(state, goal, actions):
     return needed
 
 
+def available_probes(state, actions):
+    # Cheapest first, request order for ties. A known fact leaves nothing to observe.
+    return sorted((a for a in actions if a.probe and state.get(a.probe) is None and a.applies(state)),
+                  key=lambda a: a.cost)
+
+
 def explain(state, goal, actions):
     needed = relevant(state, goal, actions)
     blocked = {a.name: {'unmet': missing(state, a.pre), 'missing_grants': a.denied}
                for a in actions if needed.intersection(a.effects.items()) and not a.applies(state)}
-    probes = [a for a in actions if a.probe and state.get(a.probe) is None and a.applies(state)
-              and any(k == a.probe and v is not None for k, v in needed)]
+    useful = {k for k, v in needed if v is not None}
     return {'goal_gap': missing(state, goal), 'blocked_now': blocked,
-            'investigate_now': [a.name for a in sorted(probes, key=lambda a: a.cost)]}
+            'investigate_now': [a.name for a in available_probes(state, actions) if a.probe in useful]}
 
 
-def replay(state, goal, actions, route):
+def replay(state, goal, actions, dependents, route):
     steps = []
     total = 0
     for name in route:
@@ -130,7 +189,10 @@ def replay(state, goal, actions, route):
                     'unchecked_suffix': len(route) - len(steps) - 1}
         steps.append({'action': name, 'matched': a.pre, 'predicts': a.effects, 'cost': a.cost})
         total += a.cost
-        state = state | a.effects
+        before, state = state, a.after(state, dependents)
+        lost = [k for k in forgotten(before, state) if k not in a.effects]
+        if lost:
+            steps[-1]['invalidates'] = lost
     gap = missing(state, goal)
     return {'status': 'incomplete' if gap else 'valid', 'steps': steps, 'cost': total,
             'predicted': state, 'predicted_gap': gap}
@@ -144,13 +206,27 @@ def trace(parent, end):
     return route[::-1]
 
 
-def search(state, goal, actions, limit):
+class Work:
+    """One request's search allowance, shared by the direct route and every probe outcome."""
+
+    def __init__(self, limit):
+        self.limit = limit
+        self.expanded = 0
+        self.states = 0
+
+    def stopped(self, bound):
+        return {'status': 'limit', 'bound': bound, 'expanded': self.expanded}
+
+
+def search(state, goal, actions, dependents, work):
+    if work.states >= MAX_STATES:
+        return work.stopped('states')
     start = key(state)
     serial = count()
     queue = [(0, next(serial), start)]
     best = {start: 0}
+    work.states += 1
     parent = {}
-    expanded = 0
     moves = [a for a in actions.values() if not a.probe and not a.denied]
     while queue:
         cost, _, current = heapq.heappop(queue)
@@ -160,49 +236,106 @@ def search(state, goal, actions, limit):
         if not missing(here, goal):
             route = trace(parent, current)
             if len(route) > 64:
-                return {'status': 'limit', 'bound': 'steps', 'expanded': expanded}
-            return replay(state, goal, actions, route) | {'status': 'planned', 'expanded': expanded}
-        if expanded >= limit:
-            return {'status': 'limit', 'bound': 'expansions', 'expanded': expanded}
-        expanded += 1
+                return work.stopped('steps')
+            return replay(state, goal, actions, dependents, route) | {'status': 'planned', 'expanded': work.expanded}
+        if work.expanded >= work.limit:
+            return work.stopped('expansions')
+        work.expanded += 1
         for move in moves:
             if not move.applies(here):
                 continue
-            target = key(here | move.effects)
+            target = key(move.after(here, dependents))
             candidate = cost + move.cost
             if candidate >= best.get(target, float('inf')):
                 continue
-            if target not in best and len(best) >= MAX_STATES:
-                return {'status': 'limit', 'bound': 'states', 'expanded': expanded}
+            if target not in best:
+                if work.states >= MAX_STATES:
+                    return work.stopped('states')
+                work.states += 1
             best[target] = candidate
             parent[target] = current, move.name
             heapq.heappush(queue, (candidate, next(serial), target))
-    return {'status': 'exhausted_model', 'expanded': expanded}
+    return {'status': 'exhausted_model', 'expanded': work.expanded}
+
+
+def summary(result):
+    if result['status'] == 'planned':
+        return {'status': 'planned', 'cost': result['cost'], 'route': [s['action'] for s in result['steps']]}
+    return {k: result[k] for k in ('status', 'bound') if k in result}
+
+
+def compare_probes(state, goal, actions, dependents, work):
+    """Weigh the direct route against one observation followed by the dearer of its two outcomes.
+
+    Neither outcome is assumed to have happened. The caller observes, then asks again.
+    """
+    direct = search(state, goal, actions, dependents, work)
+    rows = []
+    comparison = {'direct': summary(direct), 'probes': rows, 'complete': direct['status'] != 'limit'}
+    if direct['status'] == 'limit':  # without a settled direct route there is nothing to beat
+        return direct | {'comparison': comparison}
+    lowest, choice, stopped = direct.get('cost', float('inf')), None, None
+    for probe in available_probes(state, actions.values()):
+        row = {'action': probe.name, 'observe': probe.probe, 'cost': probe.cost}
+        rows.append(row)
+        if probe.cost >= lowest:
+            row['skipped'] = 'the probe alone costs at least the best total so far'
+            continue
+        outcomes = [search(state | {probe.probe: value}, goal, actions, dependents, work)
+                    for value in (True, False)]
+        row['if_true'], row['if_false'] = map(summary, outcomes)
+        stopped = next((r for r in outcomes if r['status'] == 'limit'), stopped)
+        if all(r['status'] == 'planned' for r in outcomes):
+            row['worst_total'] = probe.cost + max(r['cost'] for r in outcomes)
+            if row['worst_total'] < lowest:
+                lowest, choice = row['worst_total'], row
+    comparison['complete'] = stopped is None
+    if choice:
+        result = {'status': 'observe_first', 'action': choice['action'], 'observe': choice['observe'],
+                  'worst_total': lowest}
+    elif stopped and direct['status'] == 'exhausted_model':
+        result = stopped  # an unchecked outcome could still reach the goal
+    else:
+        result = direct
+    return result | {'expanded': work.expanded, 'comparison': comparison}
+
+
+def load_actions(problem, known):
+    """Parse actions and dependencies; `known` holds the fact names already in use."""
+    specs, inputs = combine(problem)
+    grants = set(names(problem.get('grants', [])))
+    actions = {}
+    vocabulary = known.union(inputs, *inputs.values())
+    for item in specs:
+        a = action(item, grants)
+        check(a.name not in actions, 'duplicate action: ' + a.name)
+        actions[a.name] = a
+        vocabulary.update(a.pre, a.effects, [a.probe] if a.probe else [])
+    check(len(vocabulary) <= 64, 'maximum 64 distinct facts')
+    for a in actions.values():
+        check(vocabulary.issuperset(a.changes), a.name + ' changes an unknown fact')
+    return actions, downstream(inputs)
 
 
 def solve(problem: dict) -> dict:
     """Plan or validate against a fresh snapshot; never promote a prediction to evidence."""
-    fields(problem, 'state goal actions grants revision evidence limit validate')
-    state, stale = snapshot(problem)
+    fields(problem, 'state goal actions packs depends grants revision evidence changed limit validate compare_probes')
     goal = facts(problem.get('goal'))
     check(goal and None not in goal.values(), 'need a nonempty goal of known values')
-    grants = set(names(problem.get('grants', [])))
-    specs = problem.get('actions')
-    if not isinstance(specs, list) or len(specs) > 64:
-        raise ValueError('expected up to 64 actions')
-    actions = {a.name: a for a in (action(item, grants) for item in specs)}
-    check(len(actions) == len(specs), 'duplicate action')
-    vocabulary = set(state) | set(goal)
-    for a in actions.values():
-        vocabulary.update(a.pre, a.effects, [a.probe] if a.probe else [])
-    check(len(vocabulary) <= 64, 'maximum 64 distinct facts')
-    limit = integer(problem.get('limit', 1000), MAX_STATES)
-    info = explain(state, goal, actions.values())
+    comparing = problem.get('compare_probes', False)
+    check(type(comparing) is bool, 'use true or false for compare_probes')
+    check(not (comparing and 'validate' in problem), 'compare_probes applies to search, not validate')
+    actions, dependents = load_actions(problem, set(goal).union(facts(problem.get('state', {}))))
+    state, stale, invalidated = snapshot(problem, dependents)
+    work = Work(integer(problem.get('limit', 1000), MAX_STATES))
+    info = {'advisory': True, 'stale': stale, **explain(state, goal, actions.values())}
+    if dependents:
+        info['invalidated'] = invalidated
     if 'validate' in problem:
-        result = replay(state, goal, actions, names(problem['validate']))
+        result = replay(state, goal, actions, dependents, names(problem['validate']))
     else:
-        result = search(state, goal, actions, limit)
-    return {'advisory': True, 'stale': stale, **info, **result}
+        result = (compare_probes if comparing else search)(state, goal, actions, dependents, work)
+    return info | result
 
 
 def answer(problem):

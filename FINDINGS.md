@@ -2,6 +2,40 @@
 
 **Decision: keep the prototype available for selective validation. Do not make it a default planning step.** When the capability list already exists, checking a proposed route is useful: it identified missing coverage despite every selected test passing. I found no completion advantage for either fixed model. The free routing alias showed both a striking success and a failure. This experiment cannot establish general productivity, cost savings or model equivalence.
 
+## Version 0.2: does observing first help? (offline, 26 December 2026)
+
+**Sometimes, but a short handwritten conditional is just as good for a job this small.** Comparing probes saved up to three units over planning around the unknown, and cost three more when the engine it found turned out to be broken. Declaring a changed input stopped a false success, but so did a dated receipt or an `if`.
+
+These are scripted runs, not agent trials. The December 12 trial below is unchanged. `python3 trial/paired.py` puts four ways of choosing steps in the same hidden situation, using that trial's CSV/ZIP fixture. The fixture's bytes decide success, and all spent units count, including failed work.
+
+- **Default:** the search as it worked before v0.2.
+- **Receipts:** the same, with a dated receipt attached by hand to every checked fact.
+- **Conditional:** a short function written for this one job, without a planner.
+- **Compass:** `compare_probes`, `depends` and `changed`.
+
+| Hidden situation | Default | Receipts | Conditional | Compass |
+|---|---:|---:|---:|---:|
+| Engine unknown; missing | 10 | 10 | **9** | **9** |
+| Engine unknown; works | 10 | 10 | **7** | **7** |
+| Engine unknown; present but writes a bad CSV | **10** | **10** | 13, one failure | 13, one failure |
+| Detection costs 3; engine missing | **10** | **10** | 11 | **10** |
+| Detection costs 3; engine works | 10 | 10 | **9** | 10 |
+| Engine known; writes a bad CSV | 12, one failure | 12, one failure | 12, one failure | 12, one failure |
+| CSV replaced after its check; new one is bad | rejected after 3 | **10**, one failure | **10**, one failure | **10**, one failure |
+| CSV replaced after its check; new one is good | rejected after 3 | **4** | **4** | **4** |
+
+Units are the fixture's invented prices. Bold marks the cheapest run that really completed, where the methods differ.
+
+- **The worst case is only the model's.** Compass predicted at most 9 units for the unknown engine; the bad exporter took 13. The model cannot express “the engine exists but its output is wrong”. A direct rebuild would have cost 10.
+- **Recovery works by observing again.** After a failure the operator reported the real state, the finished notes were kept, and only the CSV and what followed were redone. Every method recovered this way.
+- **Old evidence.** The default search had no way to hear that a CSV had changed while still existing. It zipped and hashed the new one, and the final check refused the result. The other three rechecked it first. `depends` saves dating each derived fact by hand; it does not detect changes for you.
+- **The worst-case rule is cautious.** With the dearer probe, Compass beat the conditional when the engine was missing and lost when it worked. In the [`debugging`](examples/packs/debugging.json) and [`research`](examples/packs/research.json) packs, a one-unit look would cut 12 to 7 or 11 to 9 if it paid off and add one unit if not. Compass declines both. Those two are modeled costs; nothing was run.
+- **Setup is extra.** The conditional is 506 bytes of source. The action model is 1,160 bytes of compact JSON, or 1,271 with the new fields. Tokens and writing time were not measured.
+
+**Use** a conditional or checklist for one fixed job with one unknown. **Consider Compass** when a reusable action model already exists, several probes or routes compete, or a change should invalidate results several steps away. **Do not use it** to decide how far to trust a tool that can fail silently.
+
+Eight chosen situations on one fixture say nothing about how often each occurs. Whether agents decide better with this advice is untested. The [paired agent protocol](trial/paired-agents.md) fixes the prompts, scoring and stopping rules for that comparison; it has no results yet.
+
 ## What the trial records contain
 
 Razzik and k3rn3l are agent aliases. The [saved answers](trial/answers.json), [suite selections](trial/portfolios.json) and [consultation response](trial/consult-answer.json) show what the agents proposed on synthetic tasks. The [usage data](trial/metrics.json) includes model labels, token and cache counts, durations, tool names and exit information. These are observations from the experiment, not billing records. Raw sessions and profile configuration are not included.

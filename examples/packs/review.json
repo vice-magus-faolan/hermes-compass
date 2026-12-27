@@ -1,0 +1,7 @@
+{
+  "actions": [
+    {"name": "request_review", "pre": {"change": true, "tested": true, "reviewed": null}, "effects": {"reviewed": true}, "cost": 2},
+    {"name": "address_findings", "pre": {"reviewed": false}, "effects": {"change": true}, "changes": ["change"], "cost": 2, "requires": ["edit"]}
+  ],
+  "depends": {"tested": ["change"], "reviewed": ["change"]}
+}
