@@ -17,6 +17,7 @@ from replay import COST, ROWS, Job, export, sha
 MODEL = json.loads(Path('examples/export.json').read_text())
 DEPENDS = {'verified': ['csv'], 'zipped': ['csv', 'notes'], 'hashed': ['zipped']}
 MAX_ASKS = 6
+MAX_ACTIONS = 64  # per reply, as in Job.run; advance() feeds it one action at a time
 
 
 class World(Job):
@@ -42,10 +43,11 @@ class World(Job):
             self.data = export(False)
 
     def perform(self, name):
+        if name == 'detect':
+            self.units += self.detect - COST['detect']  # before the attempt: a failed one costs the same
         super().perform(name)
         if name == 'detect':
             self.engine = self.hidden
-            self.units += self.detect - COST['detect']
 
     def snapshot(self):
         """What a caller has on record, plus the inputs it knows were replaced since."""
@@ -56,6 +58,9 @@ class World(Job):
 
     def advance(self, route):
         """Run a route until it ends, fails or reveals something. Return what the operator saw."""
+        if type(route) is not list or len(route) > MAX_ACTIONS:
+            self.blocked = True
+            return 'invalid action list'
         for name in route:
             seen = self.run([name])
             if name == 'detect' and seen == 'engine=false':  # the fixture's fixed reply
@@ -185,17 +190,24 @@ def prompt(world, seen=None, help_arm=False):
 
 
 def score(record):
-    """Replay one recorded agent conversation. Usage is copied as reported, never estimated."""
+    """Replay one recorded agent conversation. Usage is copied as reported, never estimated.
+
+    Rounds recorded after the run ended are counted as rejected and never performed.
+    """
     world, seen = World(**WORLDS[record['world']]), None
-    failures = 0
-    for route in record['rounds']:
+    failures = played = 0
+    for route in record['rounds'][:MAX_ASKS]:
+        if seen == 'finished' or world.blocked:
+            break
         seen = world.advance(route)
+        played += 1
         failures += seen != 'finished' and not seen.startswith('engine=')
     done = world.complete() and not world.blocked
     row = {k: record.get(k) for k in ('pair', 'arm', 'world', 'model', 'usage', 'seconds', 'error')}
     row |= {'completed': done, 'false_success': seen == 'finished' and not done, 'units': world.units,
-            'failures': failures, 'rounds': len(record['rounds']), 'events': world.events, 'last': seen}
-    ended = seen in (None, 'finished') or world.blocked or record.get('error') or row['rounds'] >= MAX_ASKS
+            'failures': failures, 'rounds': played, 'rejected_rounds': len(record['rounds']) - played,
+            'events': world.events, 'last': seen}
+    ended = seen in (None, 'finished') or world.blocked or record.get('error') or played >= MAX_ASKS
     if not ended:
         row['next_prompt'] = prompt(world, seen, record['arm'] == 'assisted')
     return row
