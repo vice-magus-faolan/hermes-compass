@@ -192,7 +192,9 @@ def prompt(world, seen=None, help_arm=False):
 def score(record):
     """Replay one recorded agent conversation. Usage is copied as reported, never estimated.
 
-    Rounds recorded after the run ended are counted as rejected and never performed.
+    Rounds after a finished route, a refusal, an invalid action list or the sixth round are
+    counted as rejected and never performed. `error` does not stop the replay: rounds recorded
+    after one are still performed, so check for them by hand before scoring.
     """
     world, seen = World(**WORLDS[record['world']]), None
     failures = played = 0

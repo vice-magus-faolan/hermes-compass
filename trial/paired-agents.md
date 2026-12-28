@@ -37,13 +37,18 @@ The world names give away the answer. Never show them to the agent.
 
 A run ends when a route finishes (even if the job is not done), an action name is unknown, a reply lists more than 64 actions, or after six rounds. None of the actions in an over-long reply are performed. A reply that is not usable JSON, a provider error or a timeout also ends it: put the reason in `error`, keep the earlier rounds and do not retry. JSON inside a code fence is usable.
 
-Do not send or record another round once a run has ended. The scorer never performs such rounds: it scores the run as it stood and counts them in `rejected_rounds`. That should be 0. If it is not, say so when reporting the row.
+If a reply is valid JSON but its `actions` value is not a list, save that exact value as one round in `rounds`. Do not wrap it in a list or convert it: `{"actions": "detect"}` is saved as `"detect"`, not `["detect"]`. The scorer counts it as one failure, `invalid action list`, and the run ends. It is not a provider error, so do not put it in `error`. Do the same in both arms. Keep the raw records separately and report any exclusions.
+
+Do not send or record another round once a run has ended. The scorer enforces this only for endings it can detect from the rounds: a finished route, a refused action name, an invalid action list or six rounds. It performs no later rounds, scores the run as it stood and counts the extra ones in `rejected_rounds`. That should be 0. If it is not, say so when reporting the row.
+
+An `error` does not stop the replay. Rounds recorded after a provider error, a timeout or unusable JSON are still performed and can make the run score as completed with `rejected_rounds` at 0. Before scoring a record with an `error`, compare its rounds with the conversation. Take out any that came after the error, and say so when reporting the row.
 
 ## Record and report
 
 - `usage`: the token fields exactly as the CLI reports them, summed over the rounds. Use null when they are missing. Do not estimate. `seconds`: wall time, which includes provider delays.
 - `completed` comes from the real bytes, the current check and the digest, not from what the agent said. `false_success` means the route finished but that check rejected the result.
 - `units` counts everything spent, including failed work and detection. A failed `detect` costs its full price. Never report only the last successful part or the predicted cost.
+- Say in the report that `trial/paired-brief.txt` does not tell agents about the 64-action or six-round caps, in either arm.
 - Report the effort of preparing the action model separately. `python3 trial/paired.py` prints its size in bytes. The time to write it was not measured.
 - Show all eight rows, including failures, before any summary. With one run per cell, describe differences and do not claim an average effect, savings or general productivity.
 
